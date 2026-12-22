@@ -1,0 +1,8 @@
+# ByteTrack tuned for fixed traffic cameras.
+tracker_type: bytetrack
+track_high_thresh: 0.30   # cleaner first-stage matches than the 0.25 default
+track_low_thresh: 0.10    # still recover partially occluded vehicles in stage 2
+new_track_thresh: 0.40    # fewer spurious short-lived tracks -> fewer phantom violations
+track_buffer: 60          # survive ~2 s occlusions behind buses at 30 fps (fewer ID switches)
+match_thresh: 0.80
+fuse_score: True

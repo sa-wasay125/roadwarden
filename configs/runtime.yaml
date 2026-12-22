@@ -1,0 +1,16 @@
+model: weights/yolo26n.pt
+imgsz: 960
+conf: 0.25
+tracker: configs/bytetrack_rw.yaml
+device: cpu
+helmet_model: null
+plate_model: null
+ocr_backend: easyocr
+plate_region: IN
+sprt_alpha: 0.01
+sprt_beta: 0.05
+preroll_s: 3.0
+postroll_s: 3.0
+privacy_blur: true
+output_dir: runs
+frame_stride: 1

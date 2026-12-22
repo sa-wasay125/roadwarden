@@ -1,0 +1,19 @@
+# Test scene for data/samples/car-detection.mp4 (top-down parking lot, 768x432).
+# Coordinates are normalized (0..1) so the same file works at any resolution.
+name: sample-lot
+normalized: true
+stop_line:
+  p1: [0.02, 0.62]
+  p2: [0.98, 0.62]
+  approach_point: [0.5, 0.2]   # traffic approaches from the top of the frame
+  margin_px: 6
+lanes:
+  - name: lot-aisle
+    polygon: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+    direction: [0, 1]          # expected travel: downwards in the image
+signal:
+  source: schedule             # no physical light in this clip, so use a controller schedule
+  schedule:
+    - [0, 12, green]
+    - [12, 20, amber]
+    - [20, 60, red]
