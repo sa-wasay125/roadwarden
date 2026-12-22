@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-label="RoadWarden: local AI traffic violation detection">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#111c33"/>
+      <stop offset="1" stop-color="#1a1030"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2335" stop-opacity="0"/>
+      <stop offset="1" stop-color="#232c42"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#9fd3ff"/>
+    </linearGradient>
+    <radialGradient id="redglow"><stop offset="0" stop-color="#ff3b3b" stop-opacity="0.9"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="greenglow"><stop offset="0" stop-color="#2bff88" stop-opacity="0.5"/><stop offset="1" stop-color="#2bff88" stop-opacity="0"/></radialGradient>
+  </defs>
+
+  <rect width="1280" height="340" fill="url(#sky)"/>
+
+  <!-- perspective road -->
+  <polygon points="760,340 1280,340 1280,150 1060,120" fill="url(#road)"/>
+  <g stroke="#e8edf7" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="22 18">
+    <line x1="1180" y1="340" x2="1065" y2="125"/>
+  </g>
+  <line x1="760" y1="340" x2="1060" y2="120" stroke="#e8edf7" stroke-opacity="0.25" stroke-width="2"/>
+  <!-- stop line -->
+  <line x1="880" y1="252" x2="1280" y2="252" stroke="#ff4d4d" stroke-width="5" stroke-opacity="0.9"/>
+
+  <!-- tracked vehicle with detection box and trail -->
+  <g>
+    <path d="M1150 330 C 1140 300, 1128 280, 1118 262" stroke="#38bdf8" stroke-width="3" fill="none" stroke-dasharray="4 6"/>
+    <rect x="1080" y="196" width="78" height="62" rx="6" fill="none" stroke="#ff4d4d" stroke-width="3"/>
+    <rect x="1093" y="210" width="52" height="38" rx="8" fill="#e2e8f0" fill-opacity="0.85"/>
+    <rect x="1080" y="176" width="150" height="20" rx="4" fill="#ff4d4d"/>
+    <text x="1087" y="191" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#fff" font-weight="700">#17 RED-LIGHT 0.98</text>
+  </g>
+
+  <!-- traffic light -->
+  <g transform="translate(940,38)">
+    <rect x="0" y="0" width="44" height="118" rx="12" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+    <circle cx="22" cy="24" r="40" fill="url(#redglow)"/>
+    <circle cx="22" cy="24" r="12" fill="#ff3b3b"/>
+    <circle cx="22" cy="59" r="12" fill="#3a2f12"/>
+    <circle cx="22" cy="94" r="12" fill="#10301f"/>
+    <rect x="19" y="118" width="6" height="90" fill="#334155"/>
+  </g>
+
+  <!-- title block -->
+  <g font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+    <text x="64" y="112" font-size="72" font-weight="800" fill="url(#title)" letter-spacing="-1">RoadWarden</text>
+    <text x="66" y="156" font-size="24" fill="#cbd5e1">Local AI traffic-violation detection with evidence you can trust</text>
+    <g font-size="15" font-weight="600">
+      <rect x="64" y="190" width="118" height="32" rx="16" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.6"/>
+      <text x="85" y="211" fill="#7dd3fc">100% local</text>
+      <rect x="192" y="190" width="112" height="32" rx="16" fill="#22c55e" fill-opacity="0.14" stroke="#4ade80" stroke-opacity="0.6"/>
+      <text x="211" y="211" fill="#86efac">CPU-first</text>
+      <rect x="314" y="190" width="150" height="32" rx="16" fill="#a855f7" fill-opacity="0.16" stroke="#c084fc" stroke-opacity="0.6"/>
+      <text x="333" y="211" fill="#d8b4fe">6 violations</text>
+      <rect x="474" y="190" width="190" height="32" rx="16" fill="#f59e0b" fill-opacity="0.14" stroke="#fbbf24" stroke-opacity="0.6"/>
+      <text x="493" y="211" fill="#fcd34d">tamper-evident</text>
+    </g>
+    <text x="66" y="276" font-size="16" fill="#94a3b8">YOLO · ByteTrack · Kalman · SPRT · plate OCR · VLM review · hash-chained ledger</text>
+  </g>
+</svg>
