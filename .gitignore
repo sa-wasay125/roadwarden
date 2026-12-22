@@ -6,3 +6,5 @@ runs/
 data/
 weights/*.pt
 *.onnx
+*.zip
+*.bundle
