@@ -33,7 +33,9 @@ class Detection:
 class Kalman2D:
     """State [x, y, vx, vy]; velocity in px/s."""
 
-    def __init__(self, x: float, y: float, q: float = 50.0, r: float = 9.0):
+    # q tuned on braking profiles: q=50 lagged 46 px behind a braking car (phantom
+    # stop-line crossings); q=2000 keeps lag ~10 px while still removing ~60% of jitter.
+    def __init__(self, x: float, y: float, q: float = 2000.0, r: float = 9.0):
         self.s = np.array([x, y, 0.0, 0.0])
         self.P = np.diag([r, r, 400.0, 400.0])
         self.q, self.r = q, r

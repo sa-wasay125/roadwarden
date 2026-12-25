@@ -8,7 +8,8 @@
   <img alt="YOLO" src="https://img.shields.io/badge/YOLO-yolo26n-111F68">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%201%20of%2019-orange">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-35%20passing-brightgreen">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%202%20of%2019-orange">
 </p>
 
 <p align="center">
@@ -90,11 +91,12 @@ pip install -e ".[vision,ui,dev]"
 
 # put yolo26n.pt (or yolo11n.pt) in weights/
 roadwarden calibrate --source video.mp4 --scene configs/scene_sample.yaml --out runs/calibration.jpg
-roadwarden track     --source video.mp4 --scene configs/scene_sample.yaml --out runs/demo
+roadwarden run       --source video.mp4 --scene configs/scene_sample.yaml --out runs/demo
+roadwarden simulate  --n 10 --sigma 5        # score the rules on simulated traffic
 pytest -q
 ```
 
-**Outputs:** `annotated.mp4` (H.264) · `tracks.jsonl` (per-frame smoothed tracks) · `stats.json`
+**Outputs:** `annotated.mp4` (H.264, violations highlighted) · `violations.jsonl` · `tracks.jsonl` (per-frame smoothed tracks) · `stats.json`
 
 <details>
 <summary><b>Scene calibration format</b> (normalized coordinates, so one file works at any resolution)</summary>
@@ -123,13 +125,45 @@ signal:
 
 > Full benchmark (≥ 40 real videos, per-violation F1 with 95% CI) lands on **Day 12**. These are honest Day 1 numbers.
 
-| Metric | Day 1 | Target |
+| Metric | Now | Target |
 |---|---|---|
-| Unit tests | **19 / 19 passing** | all green |
-| End-to-end throughput (4-core CPU, imgsz 960, incl. H.264 encode) | **9.7 FPS** | ≥ 15 FPS |
-| SPRT false-confirm rate on simulated noise | **< 2%** | ≤ 1% |
-| Event-level F1 | coming soon | ≥ 0.92 |
-| False alarms per camera-hour | coming soon | ≤ 0.5 |
+| Unit + regression tests | **35 / 35 passing** | all green |
+| Decision-logic F1, held-out simulated benchmark (σ = 3 px, 5% missed) | **1.000** (baseline 0.627) | ≥ 0.95 |
+| Simulated false alarms per hour | **0.0** (baseline 43.4) | ≤ 0.5 |
+| End-to-end throughput (shared 4-core cloud CPU, imgsz 960, incl. H.264) | **9.7–18 FPS** (varies with host load) | ≥ 15 FPS, measured on Day 9 |
+| Real-video event-level F1 (detector + logic) | Day 12 | ≥ 0.92 |
+
+### Simulated benchmark: decision logic vs. a naive baseline
+
+<p align="center"><img src="docs/assets/sim_benchmark.png" alt="F1 under increasing detector noise" width="92%"></p>
+
+A traffic simulator ([`roadwarden/sim.py`](roadwarden/sim.py)) generates **10 scenario types with ground truth**,
+including 6 that must **not** fire: a car stopping with its bumper at the line, crossing on amber, cross traffic,
+two riders with a pedestrian alongside, a brief stop in a no-parking zone. Detections get realistic noise: box
+jitter, occlusion bursts, missed frames, and tracker ID switches.
+
+| Violation (σ = 3 px, 5% missed) | RoadWarden F1 | Naive baseline F1 | RoadWarden false alarms | Baseline false alarms |
+|---|---|---|---|---|
+| Red-light jump | **1.000** | 0.612 | **0** | 38 |
+| Wrong-way | **1.000** | 0.606 | **0** | 39 |
+| Triple riding | **1.000** | 1.000 | **0** | 0 |
+| Illegal parking | **1.000** | 0.000 | **0** | 0 |
+
+Held-out seed (rules tuned on different seeds) · 300 episodes per setting · full sweep in
+[`docs/results/sim_benchmark.md`](docs/results/sim_benchmark.md) · reproduce with `python scripts/sim_benchmark.py`.
+
+> ⚠️ **Read this honestly:** the simulator and rules were written by the same team, so near-perfect simulated scores are
+> expected. This proves the *decision logic* holds up against noise. It does **not** measure the detector or real-world
+> accuracy. That is the Day 12 real-video benchmark.
+
+### What the simulator caught (and how it was fixed)
+
+| Bug found | Root cause | Fix |
+|---|---|---|
+| Cars stopping at the line flagged as red-light jumps | Kalman filter tuned for smoothness (q = 50) lagged **46 px** behind a braking car | Measured lag vs. jitter across q; chose **q = 2000** (10 px lag, still 60% less jitter) |
+| Slow red-light jumpers missed | Frames between the line and "clearly past" counted as evidence *against* | Only rolling back behind the line counts against; in-between is neutral |
+| Parked car lost after tracker ID switch | Hand-over compared single jittered boxes (overlap 0.578 vs 0.6 cutoff) | Compare averaged positions; retry during the new track's first second |
+| Sample clip flagged "wrong-way" | The **sample calibration** had the lane direction backwards | Verified direction from real tracks; calibration preview + track log make this checkable |
 
 ### Finding: off-the-shelf models don't transfer to every camera angle
 
@@ -158,8 +192,14 @@ roadwarden/
 ├── pipeline.py      Frame loop
 ├── video.py         Timestamped reader · H.264 writer
 ├── overlay.py       Visualisation
-├── cli.py           `roadwarden` command
-└── rules/           Violation rules (Day 2+)
+├── cli.py           `roadwarden` command: calibrate · track · run · simulate
+├── sim.py           Traffic simulator with ground truth (10 scenarios, realistic detector noise)
+└── rules/
+    ├── red_light.py     hysteresis crossing + grace period + depth check + SPRT
+    ├── wrong_way.py     smoothed velocity vs. lane direction + SPRT
+    ├── triple_riding.py one-owner rider association + SPRT
+    ├── parking.py       dwell with gap bridging + ID hand-over
+    └── baseline.py      naive rules (raw boxes, 3-of-5 voting) for ablation
 configs/             Scene, runtime and tuned ByteTrack configs
 tests/               Unit + end-to-end tests (no model needed)
 scripts/             Reproducible figures
@@ -168,7 +208,8 @@ scripts/             Reproducible figures
 ## 🗺️ Roadmap
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
-- [ ] **Days 2–3:** All six violation rules + speed calibration
+- [x] **Day 2:** Red-light, wrong-way, triple-riding, illegal-parking rules · traffic simulator · baseline ablation
+- [ ] **Day 3:** Overspeed (homography → km/h) + speed calibration tool
 - [ ] **Days 4–5:** Data collection & labelling (Indian junctions: day / night / rain)
 - [ ] **Days 6–7:** Train helmet + plate models, plate OCR with abstain
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups

@@ -72,3 +72,31 @@ def draw_hud(img, fps: float, n_tracks: int, frame_idx: int):
     cv2.putText(img, f"{fps:5.1f} FPS | tracks {n_tracks} | frame {frame_idx}", (10, h - 10),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
     return img
+
+
+LABELS = {"red_light": "RED-LIGHT", "wrong_way": "WRONG-WAY", "triple_riding": "TRIPLE RIDING",
+          "illegal_parking": "NO-PARKING", "overspeed": "OVERSPEED", "no_helmet": "NO HELMET"}
+
+
+def draw_violations(img, violations, tracks):
+    """Red banner above each live track that has a confirmed violation, plus a running log."""
+    live = {tr.id: tr for tr in tracks}
+    by_track: dict[int, list[str]] = {}
+    for v in violations:
+        by_track.setdefault(v.track_id, []).append(f"{LABELS.get(v.type, v.type)} {v.confidence:.2f}")
+    for tid, labels in by_track.items():
+        tr = live.get(tid)
+        if tr is None:
+            continue
+        x1, y1 = int(tr.box[0]), int(tr.box[1])
+        for i, text in enumerate(labels):
+            y = max(16, y1 - 22 - 18 * i)
+            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(img, (x1, y - th - 4), (x1 + tw + 6, y + 3), (0, 0, 220), -1)
+            cv2.putText(img, text, (x1 + 3, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
+                        cv2.LINE_AA)
+    for i, v in enumerate(violations[-5:]):
+        cv2.putText(img, f"[{v.t:6.1f}s] #{v.track_id} {LABELS.get(v.type, v.type)}",
+                    (img.shape[1] - 300, 24 + 18 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1,
+                    cv2.LINE_AA)
+    return img

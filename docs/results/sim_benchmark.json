@@ -1,0 +1,775 @@
+{
+ "seed": 2026,
+ "episodes": 300,
+ "simulated_hours": 1.7737032772989927,
+ "results": [
+  {
+   "system": "RoadWarden",
+   "sigma": 2.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 2.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 36,
+     "fn": 0,
+     "precision": 0.4545,
+     "recall": 1.0,
+     "f1": 0.625
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 31,
+     "fn": 0,
+     "precision": 0.4918,
+     "recall": 1.0,
+     "f1": 0.6593
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 67,
+    "fn": 30,
+    "precision": 0.5732484076433121,
+    "recall": 0.75,
+    "f1": 0.6498194945848377
+   },
+   "false_alarms_per_hour": 37.77407464794678
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 3.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 3.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 38,
+     "fn": 0,
+     "precision": 0.4412,
+     "recall": 1.0,
+     "f1": 0.6122
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 39,
+     "fn": 0,
+     "precision": 0.4348,
+     "recall": 1.0,
+     "f1": 0.6061
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 77,
+    "fn": 30,
+    "precision": 0.5389221556886228,
+    "recall": 0.75,
+    "f1": 0.6271777003484321
+   },
+   "false_alarms_per_hour": 43.41199623719257
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 5.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 5.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 41,
+     "fn": 0,
+     "precision": 0.4225,
+     "recall": 1.0,
+     "f1": 0.5941
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 81,
+     "fn": 0,
+     "precision": 0.2703,
+     "recall": 1.0,
+     "f1": 0.4255
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 7,
+     "fn": 0,
+     "precision": 0.8108,
+     "recall": 1.0,
+     "f1": 0.8955
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 129,
+    "fn": 30,
+    "precision": 0.410958904109589,
+    "recall": 0.75,
+    "f1": 0.5309734513274337
+   },
+   "false_alarms_per_hour": 72.72918850127067
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 8.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 8.0,
+   "dropout": 0.05,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 43,
+     "fn": 0,
+     "precision": 0.411,
+     "recall": 1.0,
+     "f1": 0.5825
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 133,
+     "fn": 0,
+     "precision": 0.184,
+     "recall": 1.0,
+     "f1": 0.3109
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 27,
+     "fn": 0,
+     "precision": 0.5263,
+     "recall": 1.0,
+     "f1": 0.6897
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 203,
+    "fn": 30,
+    "precision": 0.30716723549488056,
+    "recall": 0.75,
+    "f1": 0.4358353510895884
+   },
+   "false_alarms_per_hour": 114.4498082616895
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 2.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 2.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 33,
+     "fn": 0,
+     "precision": 0.4762,
+     "recall": 1.0,
+     "f1": 0.6452
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 30,
+     "fn": 0,
+     "precision": 0.5,
+     "recall": 1.0,
+     "f1": 0.6667
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 63,
+    "fn": 30,
+    "precision": 0.5882352941176471,
+    "recall": 0.75,
+    "f1": 0.6593406593406592
+   },
+   "false_alarms_per_hour": 35.518906012248465
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 3.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 3.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 36,
+     "fn": 0,
+     "precision": 0.4545,
+     "recall": 1.0,
+     "f1": 0.625
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 39,
+     "fn": 0,
+     "precision": 0.4348,
+     "recall": 1.0,
+     "f1": 0.6061
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 75,
+    "fn": 30,
+    "precision": 0.5454545454545454,
+    "recall": 0.75,
+    "f1": 0.631578947368421
+   },
+   "false_alarms_per_hour": 42.28441191934341
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 5.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 120,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 5.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 40,
+     "fn": 0,
+     "precision": 0.4286,
+     "recall": 1.0,
+     "f1": 0.6
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 76,
+     "fn": 0,
+     "precision": 0.283,
+     "recall": 1.0,
+     "f1": 0.4412
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 5,
+     "fn": 0,
+     "precision": 0.8571,
+     "recall": 1.0,
+     "f1": 0.9231
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 121,
+    "fn": 30,
+    "precision": 0.4265402843601896,
+    "recall": 0.75,
+    "f1": 0.5438066465256798
+   },
+   "false_alarms_per_hour": 68.21885122987403
+  },
+  {
+   "system": "RoadWarden",
+   "sigma": 8.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "triple_riding": {
+     "tp": 27,
+     "fp": 0,
+     "fn": 3,
+     "precision": 1.0,
+     "recall": 0.9,
+     "f1": 0.9474
+    },
+    "illegal_parking": {
+     "tp": 30,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    }
+   },
+   "micro": {
+    "tp": 117,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.975,
+    "f1": 0.9873417721518987
+   },
+   "false_alarms_per_hour": 0.0
+  },
+  {
+   "system": "Naive baseline",
+   "sigma": 8.0,
+   "dropout": 0.15,
+   "per_type": {
+    "red_light": {
+     "tp": 30,
+     "fp": 42,
+     "fn": 0,
+     "precision": 0.4167,
+     "recall": 1.0,
+     "f1": 0.5882
+    },
+    "wrong_way": {
+     "tp": 30,
+     "fp": 116,
+     "fn": 0,
+     "precision": 0.2055,
+     "recall": 1.0,
+     "f1": 0.3409
+    },
+    "triple_riding": {
+     "tp": 30,
+     "fp": 19,
+     "fn": 0,
+     "precision": 0.6122,
+     "recall": 1.0,
+     "f1": 0.7595
+    },
+    "illegal_parking": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 30,
+     "precision": 1.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "micro": {
+    "tp": 90,
+    "fp": 177,
+    "fn": 30,
+    "precision": 0.33707865168539325,
+    "recall": 0.75,
+    "f1": 0.4651162790697675
+   },
+   "false_alarms_per_hour": 99.79121212965045
+  }
+ ]
+}

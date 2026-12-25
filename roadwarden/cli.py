@@ -38,6 +38,36 @@ def cmd_track(a):
     print(json.dumps(stats.as_dict(), indent=2))
 
 
+def cmd_run(a):
+    """Full pipeline: detect, track, apply every violation rule the scene supports."""
+    from .config import load_runtime, load_scene
+    from .pipeline import run
+    from .rules import default_rules
+
+    cfg = load_runtime(a.config)
+    if a.model:
+        cfg.model = a.model
+    if a.stride:
+        cfg.frame_stride = a.stride
+    scene = load_scene(a.scene)
+    stats = run(a.source, scene, cfg, a.out, rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta),
+                write_video=not a.no_video, max_frames=a.max_frames)
+    print(json.dumps(stats.as_dict(), indent=2))
+    for v in stats.violations:
+        print(f"  [{v.t:7.2f}s] {v.type:16s} track #{v.track_id:<4d} {v.cls:10s} conf {v.confidence:.3f}")
+
+
+def cmd_simulate(a):
+    """Run the rule engine on simulated traffic and print per-violation scores."""
+    from .rules import default_rules
+    from .sim import make_episodes, run_episode, score, sim_scene
+
+    eps = make_episodes(a.n, seed=a.seed)
+    res = [(ep, run_episode(ep, default_rules(sim_scene()), seed=s, sigma=a.sigma, dropout=a.dropout))
+           for ep, s in eps]
+    print(json.dumps(score(res), indent=2))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="roadwarden")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -58,6 +88,24 @@ def main(argv=None):
     t.add_argument("--max-frames", type=int)
     t.add_argument("--no-video", action="store_true")
     t.set_defaults(fn=cmd_track)
+
+    r = sub.add_parser("run", help="detect, track and flag violations")
+    r.add_argument("--source", required=True)
+    r.add_argument("--scene", required=True)
+    r.add_argument("--config", default="configs/runtime.yaml")
+    r.add_argument("--out", default="runs/run")
+    r.add_argument("--model")
+    r.add_argument("--stride", type=int)
+    r.add_argument("--max-frames", type=int)
+    r.add_argument("--no-video", action="store_true")
+    r.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("simulate", help="score the rule engine on simulated traffic")
+    s.add_argument("--n", type=int, default=10, help="episodes per scenario type")
+    s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--sigma", type=float, default=3.0, help="box jitter (px)")
+    s.add_argument("--dropout", type=float, default=0.05, help="missed-detection rate")
+    s.set_defaults(fn=cmd_simulate)
 
     a = p.parse_args(argv)
     a.fn(a)
