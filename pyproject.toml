@@ -20,3 +20,6 @@ roadwarden = "roadwarden.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["roadwarden*"]
+
+[tool.setuptools.package-data]
+roadwarden = ["tools/*.html"]

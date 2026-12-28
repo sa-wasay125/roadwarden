@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data: blob:">
+<title>RoadWarden labelling tool</title>
+<style>
+:root{color-scheme:dark;--bg:#1c2025;--panel:#252a30;--deep:#14171b;--line:#3a4048;--ink:#f1f1ec;--dim:#b4b8bd;--yel:#ffd23f;--red:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:4px dashed var(--yel)}
+header h1{font-size:18px;margin:0 12px 0 0;font-weight:800}
+header .clip{color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;flex:1}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.left{display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
+.stage{position:relative;background:#000;border-radius:8px;overflow:hidden;flex:1;min-height:240px;display:grid;place-items:center}
+.stage video{max-width:100%;max-height:100%;display:block}
+.stage canvas{position:absolute;cursor:crosshair}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:20px;border:2px dashed var(--line);border-radius:8px}
+.drop b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.drop.over{border-color:var(--yel);color:var(--ink)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.time{font:700 16px ui-monospace,Menlo,Consolas,monospace;min-width:13ch}
+#timeline{width:100%;height:46px;background:var(--deep);border-radius:6px;cursor:pointer;display:block}
+.right{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px}
+@media(max-width:900px){.right{border-left:0;border-top:1px solid var(--line)}}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:16px 0 8px}
+h2:first-child{margin-top:4px}
+button,.btn{font:inherit;font-weight:600;min-height:36px;border-radius:7px;border:1px solid var(--line);background:#2f353c;color:var(--ink);padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{background:#38404a}
+button.pri{background:var(--yel);border-color:var(--yel);color:#1c2025}
+button.warn{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-within{outline:3px solid var(--yel);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%}
+label{display:block;font-size:13px;color:var(--dim);margin:6px 0 3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.types button{justify-content:flex-start;font-weight:600;font-size:14px;padding:0 8px}
+.types button .k{font:700 12px ui-monospace,monospace;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.types button .sw{width:10px;height:10px;border-radius:50%;flex:none}
+.types button[aria-pressed=true]{border-color:var(--yel);background:#3a3520}
+.hint{font-size:13px;color:var(--dim);margin:6px 0}
+.events{list-style:none;margin:0;padding:0;max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:7px}
+.events li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.events li:last-child{border-bottom:0}
+.events li[aria-selected=true]{background:#3a3520}
+.events li .t{font-family:ui-monospace,monospace;color:var(--dim);min-width:7ch}
+.events .empty{color:var(--dim);cursor:default}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.problems{list-style:none;padding:0;margin:0;font-size:13px}
+.problems li{color:var(--red);padding:2px 0}
+.problems li.ok{color:var(--yel)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:28px;font-size:13px;padding:0 8px;font-weight:400}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.check input{width:20px;height:20px;accent-color:var(--yel)}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
+.keys{font-size:13px;color:var(--dim);line-height:1.9}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:var(--yel);color:#1c2025;font-weight:700;padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>RoadWarden labeller</h1>
+  <label class="btn" style="margin:0">Open video<input type="file" id="vidfile" accept="video/*"></label>
+  <label class="btn" style="margin:0">Import labels<input type="file" id="yamlfile" accept=".yaml,.yml"></label>
+  <span class="clip" id="clipname">No video open</span>
+  <button id="copy" disabled>Copy YAML</button>
+  <button class="pri" id="export" disabled>Save labels (.yaml)</button>
+</header>
+<main>
+  <section class="left">
+    <div class="stage" id="stage">
+      <video id="video" playsinline preload="auto"></video>
+      <canvas id="overlay" hidden></canvas>
+      <div class="drop" id="drop"><div><b>Drop a clip here, or use “Open video”</b>The video plays from your disk: nothing is uploaded.</div></div>
+    </div>
+    <canvas id="timeline" height="46" aria-label="Timeline: click to jump. Coloured ticks are events, yellow triangles are field-note bookmarks."></canvas>
+    <div class="bar">
+      <button id="play" disabled aria-label="Play or pause">Play</button>
+      <button id="back1" disabled aria-label="Back one second">−1 s</button>
+      <button id="backf" disabled aria-label="Back one frame">−1 frame</button>
+      <button id="fwdf" disabled aria-label="Forward one frame">+1 frame</button>
+      <button id="fwd1" disabled aria-label="Forward one second">+1 s</button>
+      <select id="rate" style="width:auto" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <span class="time" id="time">0:00.00 / 0:00</span>
+    </div>
+  </section>
+
+  <aside class="right">
+    <h2>1 · Pick what you see</h2>
+    <div class="types" id="types"></div>
+    <div class="grid2">
+      <div><label for="vehicle">Vehicle</label><select id="vehicle"></select></div>
+      <div><label for="fps">Clip fps</label><input id="fps" type="number" min="1" max="240" value="30"></div>
+    </div>
+    <p class="hint">2 · Pause at the moment it happens (red light: when it crosses the stop line) and <b>click the vehicle</b> on the video.</p>
+
+    <h2>Events <span id="evcount"></span></h2>
+    <ul class="events" id="events"><li class="empty">No events yet</li></ul>
+
+    <div id="editor" hidden>
+      <h2>Selected event</h2>
+      <div class="grid2">
+        <div><label for="e_type">Type</label><select id="e_type"></select></div>
+        <div><label for="e_vehicle">Vehicle</label><select id="e_vehicle"></select></div>
+        <div><label for="e_t">Time (s)</label><input id="e_t" type="number" step="0.01" min="0"></div>
+        <div><label for="e_speed">GPS speed km/h</label><input id="e_speed" type="number" step="1" min="0" placeholder="speed tests only"></div>
+      </div>
+      <label for="e_plate">Plate (only if clearly readable)</label><input id="e_plate" autocomplete="off" placeholder="TS09EA1234">
+      <label for="e_notes">Notes</label><input id="e_notes" autocomplete="off">
+      <div class="bar" style="margin-top:8px"><button id="e_now">Set time to now</button><button id="e_seek">Jump to it</button><button class="warn" id="e_del">Delete</button></div>
+    </div>
+
+    <h2>Clip</h2>
+    <label class="check"><input type="checkbox" id="complete"> Every violation in this clip is labelled</label>
+    <div class="grid2">
+      <div><label for="c_tod">Time of day</label><select id="c_tod"><option value="">–</option><option>day</option><option>dusk</option><option>night</option></select></div>
+      <div><label for="c_wx">Weather</label><select id="c_wx"><option value="">–</option><option>clear</option><option>overcast</option><option>rain</option></select></div>
+      <div><label for="c_crowd">Crowd</label><select id="c_crowd"><option value="">–</option><option>low</option><option>medium</option><option>high</option></select></div>
+      <div><label for="scene">Scene file</label><input id="scene" autocomplete="off" placeholder="configs/scenes/jn01.yaml"></div>
+    </div>
+
+    <h2>Field notes → bookmarks</h2>
+    <textarea id="fieldnotes" rows="3" placeholder="Paste notes from the field log, e.g. 2:13 bike 3 riders; 3:40 car jumps red"></textarea>
+    <div class="chips" id="chips"></div>
+
+    <h2>Check</h2>
+    <ul class="problems" id="problems"></ul>
+
+    <h2>Keys</h2>
+    <div class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 1 frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>J</kbd><kbd>L</kbd> 5 s<br><kbd>1</kbd>–<kbd>7</kbd> event type · click video = add · <kbd>[</kbd><kbd>]</kbd> prev/next event · <kbd>Del</kbd> delete · <kbd>Ctrl</kbd>+<kbd>S</kbd> save<br><kbd>Enter</kbd>/<kbd>Esc</kbd> in a field: back to video keys</div>
+  </aside>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// Must match roadwarden/annotations.py (tests/test_label_tool.py checks this)
+const EVENT_TYPES = ["red_light", "wrong_way", "triple_riding", "no_helmet", "illegal_parking", "overspeed", "speed_reference"];
+const VEHICLES = ["car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw"];
+const PLATE_RE = /^([A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2})$/;
+const CONDITIONS = {time_of_day: ["day", "dusk", "night"], weather: ["clear", "overcast", "rain"], crowd: ["low", "medium", "high"]};
+
+const NAMES = {red_light: "Red light", wrong_way: "Wrong way", triple_riding: "Triple riding", no_helmet: "No helmet", illegal_parking: "Illegal parking", overspeed: "Overspeed", speed_reference: "Speed reference"};
+const COLORS = {red_light: "#ff5a4f", wrong_way: "#ff9f1c", triple_riding: "#4cc9f0", no_helmet: "#b5e48c", illegal_parking: "#c9a0ff", overspeed: "#f72585", speed_reference: "#ffffff"};
+const DEFAULT_VEHICLE = {triple_riding: "motorcycle", no_helmet: "motorcycle", red_light: "car", wrong_way: "car", illegal_parking: "car", overspeed: "car", speed_reference: "car"};
+
+const $ = (id) => document.getElementById(id);
+const video = $("video"), ov = $("overlay"), tl = $("timeline");
+let L = blank(""), sel = -1, curType = "red_light", clipFile = "", objUrl = null, bookmarks = [];
+
+function blank(clip) { return {clip, scene: "", duration_s: 0, complete: false, conditions: {}, events: [], notes_text: ""}; }
+const fmt = (t, dp = 2) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(dp).padStart(dp ? dp + 3 : 2, "0")}`; };
+const round = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
+const fps = () => Math.max(1, +$("fps").value || 30);
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1600); }
+function opt(sel, values, labels) { sel.innerHTML = ""; values.forEach((v) => { const o = document.createElement("option"); o.value = v; o.textContent = labels ? labels[v] : v.replace("_", " "); sel.append(o); }); }
+
+// ---------- build static UI ----------
+EVENT_TYPES.forEach((ty, i) => {
+  const b = document.createElement("button");
+  b.dataset.type = ty; b.setAttribute("aria-pressed", ty === curType);
+  b.innerHTML = `<span class="k">${i + 1}</span><span class="sw" style="background:${COLORS[ty]}"></span>`;
+  b.append(NAMES[ty]);
+  b.onclick = () => setType(ty);
+  $("types").append(b);
+});
+opt($("vehicle"), VEHICLES); opt($("e_vehicle"), ["", ...VEHICLES]); $("e_vehicle").options[0].textContent = "–";
+opt($("e_type"), EVENT_TYPES, NAMES);
+function setType(ty) { curType = ty; document.querySelectorAll("#types button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.type === ty)); $("vehicle").value = DEFAULT_VEHICLE[ty]; }
+setType(curType);
+
+// ---------- video ----------
+function openVideo(file) {
+  if (!file) return;
+  if (objUrl) URL.revokeObjectURL(objUrl);
+  objUrl = URL.createObjectURL(file);
+  clipFile = file.name;
+  video.src = objUrl;
+  $("clipname").textContent = file.name;
+  const saved = localStorage.getItem("rw-labels:" + clipFile);
+  L = saved ? JSON.parse(saved) : blank(clipFile);
+  L.clip = clipFile; sel = -1;
+  if (saved) toast("Restored your unsaved labels for this clip");
+  syncForm(); render();
+}
+video.addEventListener("loadedmetadata", () => {
+  L.duration_s = round(video.duration, 1);
+  $("drop").hidden = true; ov.hidden = false;
+  ["play", "back1", "backf", "fwdf", "fwd1", "export", "copy"].forEach((id) => ($(id).disabled = false));
+  layout(); render();
+});
+video.addEventListener("error", () => {
+  $("drop").hidden = false;
+  $("drop").innerHTML = "<div><b>This browser can't play this file</b>Usually an iPhone HEVC video. Convert it once with:<br><code>ffmpeg -i in.mov -c:v libx264 -crf 18 -an out.mp4</code><br>(or set iPhone Camera → Formats → Most Compatible before recording)</div>";
+});
+["timeupdate", "seeked", "play", "pause"].forEach((e) => video.addEventListener(e, () => { $("play").textContent = video.paused ? "Play" : "Pause"; drawAll(); }));
+function tick() { if (!video.paused) drawAll(); requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+const seek = (t) => { if (video.duration) video.currentTime = Math.min(Math.max(0, t), video.duration); };
+const step = (d) => { video.pause(); seek(video.currentTime + d); };
+$("play").onclick = () => (video.paused ? video.play() : video.pause());
+$("back1").onclick = () => step(-1); $("fwd1").onclick = () => step(1);
+$("backf").onclick = () => step(-1 / fps()); $("fwdf").onclick = () => step(1 / fps());
+$("rate").onchange = () => (video.playbackRate = +$("rate").value);
+$("vidfile").onchange = (e) => openVideo(e.target.files[0]);
+const stage = $("stage");
+stage.addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+stage.addEventListener("dragleave", () => $("drop").classList.remove("over"));
+stage.addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); const f = [...e.dataTransfer.files]; const v = f.find((x) => /^video\//.test(x.type) || /\.(mp4|mov|webm|mkv)$/i.test(x.name)); const y = f.find((x) => /\.ya?ml$/i.test(x.name)); if (v) openVideo(v); if (y) importYaml(y); });
+
+// overlay canvas sits exactly over the displayed video
+function layout() {
+  const r = video.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  Object.assign(ov.style, {left: r.left - s.left + "px", top: r.top - s.top + "px", width: r.width + "px", height: r.height + "px"});
+  ov.width = Math.round(r.width * devicePixelRatio); ov.height = Math.round(r.height * devicePixelRatio);
+  tl.width = Math.round(tl.clientWidth * devicePixelRatio); tl.height = Math.round(46 * devicePixelRatio);
+  drawAll();
+}
+new ResizeObserver(layout).observe(stage);
+addEventListener("resize", layout);
+
+ov.addEventListener("click", (e) => {
+  if (!video.duration) return;
+  const r = ov.getBoundingClientRect();
+  const where = [round((e.clientX - r.left) / r.width, 3), round((e.clientY - r.top) / r.height, 3)];
+  // clicking an existing marker near now selects it instead of adding a duplicate
+  const near = L.events.findIndex((ev) => ev.where && Math.abs(ev.t - video.currentTime) < 0.25 && Math.hypot((ev.where[0] - where[0]) * r.width, (ev.where[1] - where[1]) * r.height) < 14);
+  if (near >= 0) { select(near); return; }
+  video.pause();
+  const ev = {type: curType, t: round(video.currentTime, 2), where, vehicle: $("vehicle").value};
+  L.events.push(ev);
+  sortEvents(ev);
+  toast(`${NAMES[curType]} at ${fmt(ev.t)}`);
+  changed();
+});
+
+tl.addEventListener("click", (e) => { const r = tl.getBoundingClientRect(); if (video.duration) seek(((e.clientX - r.left) / r.width) * video.duration); });
+
+// ---------- drawing ----------
+function drawAll() {
+  $("time").textContent = `${fmt(video.currentTime)} / ${fmt(video.duration || 0, 0)}`;
+  drawOverlay(); drawTimeline();
+}
+function drawOverlay() {
+  const c = ov.getContext("2d"), W = ov.width, H = ov.height, d = devicePixelRatio;
+  c.clearRect(0, 0, W, H);
+  const now = video.currentTime;
+  L.events.forEach((ev, i) => {
+    if (!ev.where) return;
+    const dt = Math.abs(ev.t - now);
+    if (dt > 1) return;
+    const x = ev.where[0] * W, y = ev.where[1] * H, a = 1 - dt * 0.7;
+    c.globalAlpha = a;
+    c.lineWidth = (i === sel ? 4 : 2.5) * d;
+    c.strokeStyle = COLORS[ev.type];
+    c.beginPath(); c.arc(x, y, 12 * d, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(x - 4 * d, y); c.lineTo(x + 4 * d, y); c.moveTo(x, y - 4 * d); c.lineTo(x, y + 4 * d); c.stroke();
+    c.font = `700 ${13 * d}px system-ui, sans-serif`;
+    const label = NAMES[ev.type] + (ev.plate ? " · " + ev.plate : "");
+    const tw = c.measureText(label).width;
+    c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(x + 16 * d, y - 10 * d, tw + 10 * d, 20 * d);
+    c.fillStyle = COLORS[ev.type]; c.fillText(label, x + 21 * d, y + 5 * d);
+  });
+  c.globalAlpha = 1;
+}
+function drawTimeline() {
+  const c = tl.getContext("2d"), W = tl.width, H = tl.height, d = devicePixelRatio, D = video.duration || 0;
+  c.clearRect(0, 0, W, H);
+  if (!D) return;
+  c.fillStyle = "#2f353c"; c.fillRect(0, H - 6 * d, W, 6 * d);
+  c.fillStyle = "#ffd23f"; c.fillRect(0, H - 6 * d, (video.currentTime / D) * W, 6 * d);
+  bookmarks.forEach((b) => { const x = (b.t / D) * W; c.fillStyle = "#ffd23f"; c.beginPath(); c.moveTo(x - 5 * d, 0); c.lineTo(x + 5 * d, 0); c.lineTo(x, 9 * d); c.fill(); });
+  L.events.forEach((ev, i) => { const x = (ev.t / D) * W; c.fillStyle = COLORS[ev.type]; c.fillRect(x - (i === sel ? 2 : 1) * d, 12 * d, (i === sel ? 4 : 2) * d, H - 22 * d); });
+  const x = (video.currentTime / D) * W; c.fillStyle = "#fff"; c.fillRect(x - d, 0, 2 * d, H);
+}
+
+// ---------- events list & editor ----------
+function sortEvents(keep) { L.events.sort((a, b) => a.t - b.t); sel = keep ? L.events.indexOf(keep) : -1; }
+function select(i) { sel = i; const ev = L.events[i]; if (ev) { video.pause(); seek(ev.t); } render(); }
+function render() {
+  const ul = $("events");
+  ul.innerHTML = "";
+  $("evcount").textContent = L.events.length ? `(${L.events.length})` : "";
+  if (!L.events.length) { ul.innerHTML = '<li class="empty">No events yet</li>'; }
+  L.events.forEach((ev, i) => {
+    const li = document.createElement("li");
+    li.setAttribute("aria-selected", i === sel);
+    li.innerHTML = `<span class="sw" style="background:${COLORS[ev.type]}"></span><span class="t">${fmt(ev.t)}</span>`;
+    const s = document.createElement("span");
+    s.textContent = NAMES[ev.type] + (ev.vehicle ? " · " + ev.vehicle.replace("_", " ") : "") + (ev.plate ? " · " + ev.plate : "") + (ev.speed_gps_kmh != null ? ` · ${ev.speed_gps_kmh} km/h` : "");
+    li.append(s);
+    li.onclick = () => select(i);
+    ul.append(li);
+    if (i === sel) li.scrollIntoView({block: "nearest"});
+  });
+  const ev = L.events[sel];
+  $("editor").hidden = !ev;
+  if (ev) {
+    $("e_type").value = ev.type; $("e_vehicle").value = ev.vehicle || ""; $("e_t").value = ev.t;
+    $("e_speed").value = ev.speed_gps_kmh ?? ""; $("e_plate").value = ev.plate || ""; $("e_notes").value = ev.notes || "";
+  }
+  const probs = validate(toObj());
+  $("problems").innerHTML = "";
+  (probs.length ? probs : ["Labels look valid"]).forEach((p) => { const li = document.createElement("li"); li.textContent = p; if (!probs.length) li.className = "ok"; $("problems").append(li); });
+  drawAll();
+}
+function editSel(fn) { const ev = L.events[sel]; if (!ev) return; fn(ev); changed(true); }
+$("e_type").onchange = (e) => editSel((ev) => (ev.type = e.target.value));
+$("e_vehicle").onchange = (e) => editSel((ev) => (e.target.value ? (ev.vehicle = e.target.value) : delete ev.vehicle));
+$("e_t").onchange = (e) => editSel((ev) => { ev.t = round(+e.target.value, 2); sortEvents(ev); });
+$("e_speed").onchange = (e) => editSel((ev) => (e.target.value === "" ? delete ev.speed_gps_kmh : (ev.speed_gps_kmh = +e.target.value)));
+$("e_plate").onchange = (e) => editSel((ev) => { const p = e.target.value.replace(/\s+/g, "").toUpperCase(); p ? (ev.plate = p) : delete ev.plate; });
+$("e_notes").onchange = (e) => editSel((ev) => (e.target.value.trim() ? (ev.notes = e.target.value.trim()) : delete ev.notes));
+$("e_now").onclick = () => editSel((ev) => { ev.t = round(video.currentTime, 2); sortEvents(ev); });
+$("e_seek").onclick = () => select(sel);
+$("e_del").onclick = deleteSel;
+function deleteSel() { if (sel < 0) return; L.events.splice(sel, 1); sel = Math.min(sel, L.events.length - 1); changed(); }
+
+// ---------- clip fields ----------
+function syncForm() {
+  $("complete").checked = !!L.complete; $("scene").value = L.scene || "";
+  $("c_tod").value = L.conditions.time_of_day || ""; $("c_wx").value = L.conditions.weather || ""; $("c_crowd").value = L.conditions.crowd || "";
+  $("fieldnotes").value = L.notes_text || ""; parseNotes();
+}
+$("complete").onchange = (e) => { L.complete = e.target.checked; changed(true); };
+$("scene").onchange = (e) => { L.scene = e.target.value.trim(); changed(true); };
+[["c_tod", "time_of_day"], ["c_wx", "weather"], ["c_crowd", "crowd"]].forEach(([id, k]) => ($(id).onchange = (e) => { e.target.value ? (L.conditions[k] = e.target.value) : delete L.conditions[k]; changed(true); }));
+$("fieldnotes").oninput = () => { L.notes_text = $("fieldnotes").value; parseNotes(); changed(true); };
+function parseNotes() {
+  bookmarks = [];
+  const re = /(\d{1,2}):(\d{2}(?:\.\d+)?)\s*([^;\n]*)/g;
+  let m;
+  while ((m = re.exec(L.notes_text || ""))) bookmarks.push({t: +m[1] * 60 + +m[2], label: m[3].trim()});
+  const box = $("chips"); box.innerHTML = "";
+  bookmarks.forEach((b) => { const x = document.createElement("button"); x.textContent = `${fmt(b.t, 0)} ${b.label}`.trim(); x.onclick = () => { video.pause(); seek(Math.max(0, b.t - 2)); }; box.append(x); });
+  drawTimeline();
+}
+
+let saveTimer;
+function changed(keepList) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => clipFile && localStorage.setItem("rw-labels:" + clipFile, JSON.stringify(L)), 300);
+  render();
+}
+
+// ---------- validation (mirrors roadwarden/annotations.py) ----------
+const num = (v) => typeof v === "number" && isFinite(v);
+function validate(d) {
+  const errs = [], dur = d.duration_s;
+  if (!d.clip) errs.push("Open a video first");
+  if (!num(dur) || dur <= 0) errs.push("duration_s must be a positive number of seconds");
+  for (const [k, v] of Object.entries(d.conditions || {})) if (CONDITIONS[k] && !CONDITIONS[k].includes(v)) errs.push(`conditions.${k}: '${v}' is not allowed`);
+  (d.events || []).forEach((e, i) => {
+    const p = `event ${i + 1} (${fmt(e.t)})`;
+    if (!EVENT_TYPES.includes(e.type)) errs.push(`${p}: unknown type '${e.type}'`);
+    if (!num(e.t) || e.t < 0) errs.push(`${p}: t must be seconds >= 0`);
+    else if (num(dur) && dur > 0 && e.t > dur) errs.push(`${p}: after the end of the clip`);
+    if (e.where != null && !(Array.isArray(e.where) && e.where.length === 2 && e.where.every((x) => num(x) && x >= 0 && x <= 1))) errs.push(`${p}: where must be [x, y] between 0 and 1`);
+    if (e.vehicle != null && !VEHICLES.includes(e.vehicle)) errs.push(`${p}: unknown vehicle '${e.vehicle}'`);
+    if (e.plate != null && !PLATE_RE.test(String(e.plate).replace(/\s+/g, "").toUpperCase())) errs.push(`${p}: plate '${e.plate}' doesn't look like an Indian plate; leave it empty if unsure`);
+    if (e.type === "speed_reference" && !num(e.speed_gps_kmh)) errs.push(`${p}: speed reference needs the GPS speed`);
+    if ((e.type === "no_helmet" || e.type === "triple_riding") && ![undefined, null, "motorcycle", "bicycle"].includes(e.vehicle)) errs.push(`${p}: ${NAMES[e.type]} should be on a motorcycle`);
+  });
+  return errs;
+}
+
+// ---------- YAML out / in ----------
+function toObj() {
+  const o = {clip: L.clip, duration_s: L.duration_s, complete: !!L.complete, conditions: L.conditions, events: L.events};
+  if (L.scene) o.scene = L.scene;
+  return o;
+}
+const q = (v) => (typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v).replace(/,/g, ", "));
+function toYaml() {
+  const out = ["# Labels made with the RoadWarden labelling tool. Check: roadwarden check-labels <folder>", `clip: ${q(L.clip)}`];
+  if (L.scene) out.push(`scene: ${q(L.scene)}`);
+  out.push(`duration_s: ${L.duration_s}`, `complete: ${!!L.complete}`);
+  const cond = Object.entries(L.conditions).filter(([, v]) => v);
+  if (cond.length) { out.push("conditions:"); cond.forEach(([k, v]) => out.push(`  ${k}: ${q(v)}`)); }
+  if (!L.events.length) out.push("events: []");
+  else {
+    out.push("events:");
+    for (const ev of L.events) {
+      const keys = ["type", "t", "where", "vehicle", "plate", "speed_gps_kmh", "notes"].filter((k) => ev[k] != null && ev[k] !== "");
+      keys.forEach((k, i) => out.push(`${i ? "    " : "  - "}${k}: ${q(ev[k])}`));
+    }
+  }
+  if (L.notes_text && L.notes_text.trim()) out.push("field_notes: " + q(L.notes_text));
+  return out.join("\n") + "\n";
+}
+function stripComment(line) {
+  let inS = false, inD = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && !inS && line[i - 1] !== "\\") inD = !inD;
+    else if (ch === "'" && !inD) inS = !inS;
+    else if (ch === "#" && !inS && !inD && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+  }
+  return line;
+}
+function val(v) {
+  v = v.trim();
+  if (v === "") return null;
+  if (v === "true" || v === "false") return v === "true";
+  if (v === "null" || v === "~") return null;
+  try { return JSON.parse(v); } catch (e) {}
+  if (/^'.*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'");
+  if (/^\[.*\]$/.test(v)) return v.slice(1, -1).split(",").map((x) => val(x));
+  return v;
+}
+function kv(s) { const i = s.indexOf(":"); if (i < 0) throw new Error(`can't read line '${s}'`); return [s.slice(0, i).trim(), s.slice(i + 1)]; }
+function parseYaml(text) {
+  const d = {}; let sec = null, ev = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = stripComment(raw).replace(/\s+$/, "");
+    if (!line.trim()) continue;
+    const ind = line.match(/^ */)[0].length;
+    let s = line.trim();
+    if (ind === 0) { const [k, v] = kv(s); ev = null; if (v.trim() === "") { sec = k; d[k] = k === "events" ? [] : {}; } else { sec = null; d[k] = val(v); } continue; }
+    if (sec === "events") {
+      if (s.startsWith("- ")) { s = s.slice(2).trim(); if (s.startsWith("{")) throw new Error("one-line {…} events aren't supported; save from this tool or write one field per line"); ev = {}; d.events.push(ev); }
+      if (!ev) continue;
+      const [k, v] = kv(s); ev[k] = val(v);
+    } else if (sec) { const [k, v] = kv(s); d[sec][k] = val(v); }
+  }
+  return d;
+}
+function importYaml(file) {
+  file.text().then((text) => {
+    let d;
+    try { d = parseYaml(text); } catch (e) { toast("Couldn't read labels: " + e.message); return; }
+    const dur = L.duration_s;
+    L = {clip: clipFile || d.clip || "", scene: d.scene || "", duration_s: dur || d.duration_s || 0, complete: !!d.complete, conditions: d.conditions || {}, events: (d.events || []).filter(Boolean), notes_text: d.field_notes || L.notes_text || ""};
+    if (d.clip && clipFile && d.clip !== clipFile) toast(`Note: labels were for ${d.clip}`); else toast(`Loaded ${L.events.length} events`);
+    sortEvents(); syncForm(); changed();
+  });
+}
+$("yamlfile").onchange = (e) => { if (e.target.files[0]) importYaml(e.target.files[0]); e.target.value = ""; };
+
+function yamlName() { return (L.clip || "labels").replace(/\.[^.]+$/, "") + ".yaml"; }
+function exportYaml() {
+  if (!L.clip) return;
+  const probs = validate(toObj());
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toYaml()], {type: "text/yaml"}));
+  a.download = yamlName();
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(probs.length ? `Saved ${yamlName()} with ${probs.length} problem(s): see Check` : `Saved ${yamlName()}: put it next to the video`);
+}
+$("export").onclick = exportYaml;
+$("copy").onclick = () => navigator.clipboard.writeText(toYaml()).then(() => toast("YAML copied"), () => toast("Copy was blocked by the browser"));
+
+// ---------- keyboard ----------
+addEventListener("keydown", (e) => {
+  // Enter / Esc in a field: finish typing and hand the keys back to the video
+  if ((e.key === "Enter" || e.key === "Escape") && /^(INPUT|SELECT)$/.test(e.target.tagName)) { e.target.dispatchEvent(new Event("change")); e.target.blur(); return; }
+  if (e.key === "Escape" && e.target.tagName === "TEXTAREA") { e.target.blur(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); exportYaml(); return; }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !video.duration) return;
+  const k = e.key;
+  if (k === " ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (k === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -1 : -1 / fps()); }
+  else if (k === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 1 : 1 / fps()); }
+  else if (k === "j" || k === "J") step(-5);
+  else if (k === "l" || k === "L") step(5);
+  else if (/^[1-7]$/.test(k)) setType(EVENT_TYPES[+k - 1]);
+  else if (k === "[" || k === "]") {
+    const now = video.currentTime;
+    const i = k === "]" ? L.events.findIndex((ev) => ev.t > now + 0.01) : L.events.map((ev) => ev.t < now - 0.01).lastIndexOf(true);
+    if (i >= 0) select(i);
+  }
+  else if (k === "Delete" || k === "Backspace") { e.preventDefault(); deleteSel(); }
+});
+render();
+</script>
+</body>
+</html>

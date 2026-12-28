@@ -92,6 +92,18 @@ def cmd_check_labels(a):
         sys.exit(1)
 
 
+def cmd_label(a):
+    """Open the offline labelling tool (a single HTML page) in the browser."""
+    import webbrowser
+    from pathlib import Path
+
+    page = Path(__file__).resolve().parent / "tools" / "label_tool.html"
+    print(f"Labelling tool: {page.as_uri()}")
+    print("Open a clip, pick an event type (1-7), click the vehicle, then Save labels next to the video.")
+    if not a.no_browser:
+        webbrowser.open(page.as_uri())
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="roadwarden")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -134,6 +146,10 @@ def main(argv=None):
     k = sub.add_parser("check-labels", help="validate clip label files (YAML)")
     k.add_argument("path", help="folder with <clip>.yaml label files")
     k.set_defaults(fn=cmd_check_labels)
+
+    lb = sub.add_parser("label", help="open the offline video labelling tool in your browser")
+    lb.add_argument("--no-browser", action="store_true", help="just print the page's location")
+    lb.set_defaults(fn=cmd_label)
 
     a = p.parse_args(argv)
     a.fn(a)

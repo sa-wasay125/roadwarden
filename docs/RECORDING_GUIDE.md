@@ -35,6 +35,7 @@ drives**, recorded so the footage can train models, measure accuracy honestly, a
 | Stabilisation | **Off** when on a tripod | Electronic stabilisation crops and warps frames, which moves the road under the calibration |
 | Orientation | **Landscape** | Matches how traffic cameras see the road |
 | Audio | Record it if you must, but it is **stripped before use** (§6) | Conversations are personal data and useless to the model |
+| iPhone format | **Settings → Camera → Formats → Most Compatible** (H.264) | HEVC files won't play in most browsers on Windows/Linux, so the labelling tool can't open them |
 | Phone | **Do Not Disturb / airplane mode**, screen brightness low | A call can stop a recording; saves battery and heat |
 
 Storage: plan on **roughly 100–200 MB per minute** at 1080p30. Wipe the lens before every session.
@@ -74,7 +75,15 @@ The simulator says the speed error is about 1.5 km/h. This test is how we find o
 This gives `speed_reference` labels (§5) to compare RoadWarden's km/h against. We never need anyone to speed:
 accuracy at legal speeds is what we're measuring.
 
-## 5. Labelling format
+## 5. Labelling
+
+**Use the labelling tool:** run `roadwarden label` (or open `roadwarden/tools/label_tool.html` in Chrome, Edge or Firefox).
+It works offline and plays the clip from your disk; nothing is uploaded.
+
+1. **Open video** (or drag it in). Paste the clip's field-log notes into *Field notes*: each `m:ss` becomes a bookmark.
+2. Press **1–7** to pick the event type, pause at the moment it happens (`←`/`→` step one frame), and **click the vehicle**.
+3. Add a plate or GPS speed in *Selected event* if needed, tick *Every violation in this clip is labelled* when done.
+4. **Save labels** (`Ctrl+S`) and put the `.yaml` next to the video. Work in progress is kept in the browser if you close the tab.
 
 Each clip gets a YAML file next to it with the same name, e.g. `jn01_20261230_1815_dusk_01.yaml`. See the
 [annotated example](templates/annotation_example.yaml). Check your labels with:
