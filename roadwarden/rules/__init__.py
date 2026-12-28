@@ -12,7 +12,7 @@ def default_rules(scene, alpha: float = 0.01, beta: float = 0.05, helmet_model=N
     """Enable each rule only if the scene has the calibration (or model) it needs."""
     rules = [TripleRidingRule(alpha, beta)]
     if helmet_model is not None:
-        rules.append(NoHelmetRule(helmet_model, alpha, beta))
+        rules.append(NoHelmetRule(helmet_model))  # own, stricter error rates
     if scene.stop_line:
         rules.append(RedLightRule(alpha, beta))
     if scene.lanes:

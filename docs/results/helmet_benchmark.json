@@ -1,0 +1,191 @@
+{
+ "seed": 2026,
+ "episodes": 240,
+ "violations": 160,
+ "simulated_hours": 0.7531861583552242,
+ "results": [
+  {
+   "system": "RoadWarden",
+   "acc": 0.7,
+   "tp": 125,
+   "fp": 34,
+   "fn": 35,
+   "precision": 0.7862,
+   "recall": 0.7812,
+   "f1": 0.7837,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 7,
+    "helmets_on": 20,
+    "pedestrian_no_helmet": 7
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.7,
+   "tp": 160,
+   "fp": 188,
+   "fn": 0,
+   "precision": 0.4598,
+   "recall": 1.0,
+   "f1": 0.6299,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 37,
+    "helmets_on": 77,
+    "pedestrian_no_helmet": 34,
+    "bicycle_no_helmet": 40
+   }
+  },
+  {
+   "system": "RoadWarden",
+   "acc": 0.75,
+   "tp": 134,
+   "fp": 24,
+   "fn": 26,
+   "precision": 0.8481,
+   "recall": 0.8375,
+   "f1": 0.8428,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 6,
+    "helmets_on": 14,
+    "pedestrian_no_helmet": 4
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.75,
+   "tp": 160,
+   "fp": 183,
+   "fn": 0,
+   "precision": 0.4665,
+   "recall": 1.0,
+   "f1": 0.6362,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 34,
+    "helmets_on": 75,
+    "pedestrian_no_helmet": 34,
+    "bicycle_no_helmet": 40
+   }
+  },
+  {
+   "system": "RoadWarden",
+   "acc": 0.8,
+   "tp": 145,
+   "fp": 18,
+   "fn": 15,
+   "precision": 0.8896,
+   "recall": 0.9062,
+   "f1": 0.8978,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 5,
+    "helmets_on": 10,
+    "pedestrian_no_helmet": 3
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.8,
+   "tp": 160,
+   "fp": 177,
+   "fn": 0,
+   "precision": 0.4748,
+   "recall": 1.0,
+   "f1": 0.6439,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 32,
+    "helmets_on": 74,
+    "pedestrian_no_helmet": 31,
+    "bicycle_no_helmet": 40
+   }
+  },
+  {
+   "system": "RoadWarden",
+   "acc": 0.85,
+   "tp": 154,
+   "fp": 13,
+   "fn": 6,
+   "precision": 0.9222,
+   "recall": 0.9625,
+   "f1": 0.9419,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 2,
+    "helmets_on": 8,
+    "pedestrian_no_helmet": 3
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.85,
+   "tp": 160,
+   "fp": 171,
+   "fn": 0,
+   "precision": 0.4834,
+   "recall": 1.0,
+   "f1": 0.6517,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 30,
+    "helmets_on": 71,
+    "pedestrian_no_helmet": 30,
+    "bicycle_no_helmet": 40
+   }
+  },
+  {
+   "system": "RoadWarden",
+   "acc": 0.9,
+   "tp": 158,
+   "fp": 3,
+   "fn": 2,
+   "precision": 0.9814,
+   "recall": 0.9875,
+   "f1": 0.9844,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 1,
+    "helmets_on": 2
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.9,
+   "tp": 160,
+   "fp": 155,
+   "fn": 0,
+   "precision": 0.5079,
+   "recall": 1.0,
+   "f1": 0.6737,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 25,
+    "helmets_on": 62,
+    "pedestrian_no_helmet": 28,
+    "bicycle_no_helmet": 40
+   }
+  },
+  {
+   "system": "RoadWarden",
+   "acc": 0.95,
+   "tp": 160,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.9938,
+   "recall": 1.0,
+   "f1": 0.9969,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 1
+   }
+  },
+  {
+   "system": "Naive baseline",
+   "acc": 0.95,
+   "tp": 160,
+   "fp": 112,
+   "fn": 0,
+   "precision": 0.5882,
+   "recall": 1.0,
+   "f1": 0.7407,
+   "false_alarms_by_scenario": {
+    "no_helmet_pillion": 15,
+    "helmets_on": 37,
+    "pedestrian_no_helmet": 20,
+    "bicycle_no_helmet": 40
+   }
+  }
+ ]
+}
