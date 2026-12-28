@@ -14,8 +14,8 @@
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
 
 <p align="center">
-  Runs on an ordinary laptop CPU · catches six violations · measures speed with honest error bars ·<br>
-  reads plates or says <code>UNREADABLE</code> · keeps a human in the loop for every decision
+  Runs on an ordinary CPU · confirms violations with a statistical test, not a frame count ·<br>
+  measures speed with honest error bars · built to read plates or say <code>UNREADABLE</code>, never guess
 </p>
 
 <p align="center">
@@ -61,11 +61,12 @@ The real-video benchmark (40+ clips, per-violation F1 with 95% CI) comes on Day 
 
 Most student and hackathon violation detectors share three weaknesses. RoadWarden is built around fixing them.
 
-| Common weakness | What RoadWarden does instead |
-|---|---|
-| **False alarms** from jittery boxes, pedestrians counted as riders, guessed plates | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged |
-| **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command proves nothing was altered |
-| **Unproven accuracy**: F1 on a few dozen images | **Event-level benchmark** on real video, per-violation scores, **95% confidence intervals**, false alarms per camera-hour |
+| Common weakness | What RoadWarden does instead | Status |
+|---|---|---|
+| **False alarms** from jittery boxes, pedestrians counted as riders | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged | ✅ built |
+| **Unproven accuracy**: F1 on a few dozen images | Held-out simulated benchmarks with a baseline ablation now; **event-level benchmark on real video** with per-violation 95% confidence intervals and false alarms per camera-hour | ✅ simulated<br>🔨 real video: Day 12 |
+| **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command proves nothing was altered | 🔨 Days 8–9 |
+| **Guessed plates** | Multi-frame voting with Indian plate grammar; abstains as `UNREADABLE` when unsure | 🔨 Days 6–7 |
 
 ## 🚦 Six violations
 
@@ -99,7 +100,10 @@ flowchart LR
     G --> P[🔤 Plate OCR<br/>vote + abstain]
     G --> L[(🔗 Hash-chained<br/>ledger)]
     L --> R[👤 Human review<br/>control room]
+    classDef planned stroke-dasharray: 5 5
+    class V,P,L,R,G planned
 ```
+<p align="center"><sub>Dashed boxes are planned (Days 6–15). Everything else is built and tested.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
 0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
@@ -108,7 +112,7 @@ Strong evidence decides in a few frames; ambiguous evidence waits instead of gue
 
 <p align="center"><img src="docs/assets/sprt.png" alt="SPRT evidence over frames" width="80%"></p>
 
-**Plates are read, never guessed.** Multi-frame per-character voting → Indian plate grammar (standard + BH series) →
+**Plates are read, never guessed** *(planned, Days 6–7)*. Multi-frame per-character voting → Indian plate grammar (standard + BH series) →
 state-code check → position-aware fixes (`O↔0`, `I↔1`). If it isn't confident, the plate is stored as **`UNREADABLE`**.
 A wrong plate is worse than no plate.
 
@@ -282,7 +286,6 @@ tests/                Unit + end-to-end tests
   <img alt="NumPy" src="https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white">
   <img alt="SciPy" src="https://img.shields.io/badge/SciPy-8CAAE6?logo=scipy&logoColor=white">
   <img alt="Ultralytics" src="https://img.shields.io/badge/Ultralytics%20YOLO-111F68">
-  <img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white">
   <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-007808?logo=ffmpeg&logoColor=white">
   <img alt="pytest" src="https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white">
   <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white">
