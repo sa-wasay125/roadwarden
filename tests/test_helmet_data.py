@@ -48,7 +48,9 @@ def make_dataset(root, n=30, seed=0):
     (root / "train" / "labels").mkdir(parents=True)
     (root / "data.yaml").write_text("names: ['With Helmet', 'Without Helmet']\n")
     for i in range(n):
-        img = np.full((240, 320, 3), 90, np.uint8)
+        # each photo gets its own coarse random background, so different photos really differ
+        bg = np.random.default_rng(seed * 1000 + i).integers(40, 200, (6, 8, 3)).astype(np.uint8)
+        img = cv2.resize(bg, (320, 240), interpolation=cv2.INTER_NEAREST)
         lines = []
         for _ in range(2):
             x, y, r, hm = rng.randint(40, 280), rng.randint(40, 200), rng.randint(12, 30), rng.random() < 0.5
@@ -80,3 +82,18 @@ def test_jitter_is_seeded_and_bounded():
     for k in range(200):
         x1, y1, x2, y2 = jitter(b, str(k))
         assert 0.84 * 40 <= x2 - x1 <= 1.36 * 40 and abs((x1 + x2) / 2 - 120) <= 0.16 * 40
+
+
+def test_near_duplicates_share_a_group(tmp_path):
+    from roadwarden.helmet_data import near_duplicate_groups
+
+    rng = np.random.default_rng(0)
+    base = rng.integers(0, 255, (120, 160, 3), dtype=np.uint8)
+    paths = []
+    for name, img in [("a", base), ("b", np.clip(base.astype(int) + 6, 0, 255).astype(np.uint8)),
+                      ("c", rng.integers(0, 255, (120, 160, 3), dtype=np.uint8))]:
+        p = tmp_path / f"{name}.jpg"
+        cv2.imwrite(str(p), img)
+        paths.append(p)
+    g = near_duplicate_groups(paths)
+    assert g["a"] == g["b"] != g["c"]

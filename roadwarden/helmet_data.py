@@ -43,6 +43,36 @@ def group_key(stem: str, group_regex: str | None = None) -> str:
     return stem
 
 
+def near_duplicate_groups(paths: list[Path], thresh: float = 0.15) -> dict[str, str]:
+    """Group visually near-identical photos (burst shots of one rider) across the whole dataset.
+
+    Average-hash (16x16) every image, link any pair differing in < `thresh` of bits, and return
+    {image stem: group id} from the connected components, so look-alikes share a split."""
+    import cv2
+    import numpy as np
+
+    hs = []
+    for p in paths:
+        im = cv2.imread(str(p), cv2.IMREAD_REDUCED_GRAYSCALE_8)
+        im = cv2.resize(im, (16, 16), interpolation=cv2.INTER_AREA)
+        hs.append(np.packbits(im > im.mean()))
+    H = np.array(hs)
+    parent = list(range(len(paths)))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    bits = np.unpackbits(H, axis=1).astype(np.int16)
+    for i in range(len(paths) - 1):  # pairwise Hamming distance, one row at a time
+        d = (bits[i + 1:] != bits[i]).mean(axis=1)
+        for j in np.nonzero(d < thresh)[0] + i + 1:
+            parent[root(int(j))] = root(i)
+    return {p.stem: paths[root(i)].stem for i, p in enumerate(paths)}
+
+
 def split_of(key: str, val: float = 0.1, test: float = 0.1) -> str:
     h = int(hashlib.sha1(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
     return "test" if h < test else "val" if h < test + val else "train"
@@ -126,7 +156,9 @@ def prepare(sources: list[dict], out: Path, size: int = 128, min_px: float = 12.
     for src in sources:
         root = Path(src["path"])
         names = dataset_names(root)
-        for img_path, lbl_path in find_pairs(root):
+        pairs = list(find_pairs(root))
+        dup = near_duplicate_groups([p for p, _ in pairs]) if src.get("dedup", True) not in (False, "false", "0") else {}
+        for img_path, lbl_path in pairs:
             img = None
             boxes = []
             for k, b in enumerate(read_yolo_labels(lbl_path, 1, 1, names, src.get("map"))):
@@ -142,7 +174,7 @@ def prepare(sources: list[dict], out: Path, size: int = 128, min_px: float = 12.
                 boxes.append((k, b.cls, hb, bx[2] - bx[0]))
             if not boxes:
                 continue
-            g = f"{src['name']}/{group_key(img_path.stem, src.get('group_regex'))}"
+            g = f"{src['name']}/{group_key(dup.get(img_path.stem, img_path.stem), src.get('group_regex'))}"
             sp = split_of(g)
             for k, cls, hb, size_px in boxes:
                 rel = Path(sp) / cls / f"{src['name']}_{img_path.stem}_{k}.jpg"
