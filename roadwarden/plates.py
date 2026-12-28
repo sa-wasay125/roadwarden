@@ -32,6 +32,11 @@ def _templates() -> list[str]:
 
 
 TEMPLATES = _templates()
+# How common each layout is, relative to LL DD LL DDDD: a rarer layout has to be clearly better
+# supported by the frames before it wins over a common one with one look-alike swap.
+LAYOUT_PRIOR = {t: 1.0 if t == "LLDDLLDDDD" else 0.9 if t in ("LLDDLDDDD", "LLDDLLLDDDD") else 0.75
+                for t in TEMPLATES}
+SERIES_BANNED = set("IO")  # series letters skip I and O (too close to 1 and 0)
 
 
 def clean(text: str) -> str:
@@ -43,11 +48,13 @@ def fit(text: str, tpl: str) -> tuple[str, int] | None:
     if len(text) != len(tpl):
         return None
     out, edits = [], 0
-    for ch, want in zip(text, tpl):
+    for i, (ch, want) in enumerate(zip(text, tpl)):
         if want in "BH":  # the literal "BH" of the Bharat series
             fixed = want if ch == want or (want, ch) in {("B", "8"), ("H", "4")} else None
         elif want == "L":
             fixed = ch if ch.isalpha() else TO_LETTER.get(ch)
+            if i >= 2 and fixed in SERIES_BANNED:  # past the state code: a series letter
+                fixed = None
         else:
             fixed = ch if ch.isdigit() else TO_DIGIT.get(ch)
         if fixed is None:
@@ -73,7 +80,7 @@ def repair(text: str, max_edits: int = 2) -> tuple[str | None, int]:
         f = fit(s, tpl)
         if f is None or f[1] > max_edits:
             continue
-        key = (f[1], 0 if tpl == "LLDDLLDDDD" else 1)  # fewer swaps, then the commonest layout
+        key = (-(0.85 ** f[1]) * LAYOUT_PRIOR[tpl], f[1])  # likelihood of the swaps times layout prior
         if best is None or key < best[0]:
             best = (key, f)
     return best[1] if best else (None, -1)
@@ -126,9 +133,11 @@ class PlateVoter:
     fitted to is chosen jointly, every frame is fitted to *that* layout, and each position is voted
     by confidence. A plate is returned only if enough frames fit, and every position wins clearly."""
 
-    min_valid: int = 3
-    min_agreement: float = 0.6  # weight share of the winning glyph at the weakest position
-    min_layout_share: float = 0.5  # share of read weight that fits the chosen layout
+    # tuned on a dev seed of the synthetic benchmark (scripts/plate_ocr_benchmark.py --tune), scoring a
+    # wrong plate as five times worse than an unread one
+    min_valid: int = 2
+    min_agreement: float = 0.75  # weight share of the winning glyph at the weakest position
+    min_layout_share: float = 0.7  # share of read weight that fits the chosen layout
     max_edits: int = 2
     edit_decay: float = 0.85
     reads: list[tuple[str, float]] = field(default_factory=list)
@@ -146,7 +155,7 @@ class PlateVoter:
             for t, w in seen:
                 f = fit(t, tpl)
                 if f and f[1] <= self.max_edits:
-                    fits.append((f[0], w * self.edit_decay ** f[1]))
+                    fits.append((f[0], w * self.edit_decay ** f[1] * LAYOUT_PRIOR[tpl]))
             if fits:
                 score = sum(w for _, w in fits)
                 if best is None or score > best[0]:
@@ -167,7 +176,7 @@ class PlateVoter:
             shares.append(wt / sum(votes.values()))
         plate = "".join(out)
         agreement = min(shares)
-        layout_share = score / total
+        layout_share = score / LAYOUT_PRIOR[tpl] / total
         if fit(plate, tpl) is None:
             return PlateVerdict(None, "unread", n, nv, agreement, "vote is not a valid plate")
         if layout_share < self.min_layout_share:

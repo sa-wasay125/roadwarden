@@ -31,6 +31,7 @@ FONTS = [p for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
                      "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
                      "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"] if Path(p).exists()]
 COMMON = ["MH", "DL", "KA", "GJ", "TN", "UP", "RJ", "HR", "TS", "KL", "WB", "MP", "PB", "AP", "BR"]
+SIZE_ORDER = ["< 14 px", "14-20 px", "20-28 px", ">= 28 px"]
 LET = "ABCDEFGHJKLMNPRSTUVWXYZ"  # series letters avoid I and O on real plates
 
 
@@ -147,7 +148,7 @@ def evaluate(data: list[dict], **voter_kw) -> dict:
     n = len(data)
     return {"frame_exact": exact / frames, "frame_exact_after_repair": repaired / frames,
             "by_text_height": {k: {"frames": c["n"], "raw": c["raw"] / c["n"], "repaired": c["repaired"] / c["n"]}
-                               for k, c in sorted(by_size.items())},
+                               for k, c in sorted(by_size.items(), key=lambda kv: SIZE_ORDER.index(kv[0]))},
             "vehicle": {k: {o: c[o] / n for o in ("correct", "wrong", "none")} for k, c in outcomes.items()}}
 
 
@@ -155,8 +156,8 @@ def tune(data: list[dict]) -> dict:
     """Pick voter thresholds on dev data: a wrong plate costs as much as five abstentions."""
     best = None
     for mv in (2, 3, 4):
-        for ag in (0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8):
-            for ls in (0.3, 0.4, 0.5, 0.6):
+        for ag in (0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95):
+            for ls in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
                 v = evaluate(data, min_valid=mv, min_agreement=ag, min_layout_share=ls)["vehicle"]["RoadWarden"]
                 util = v["correct"] - 5 * v["wrong"]
                 if best is None or util > best[0] + 1e-9:

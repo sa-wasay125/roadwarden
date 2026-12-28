@@ -17,8 +17,14 @@ def test_repair_swaps_lookalikes_only_where_format_demands():
 def test_repair_refuses_unknown_state_wrong_length_and_too_many_edits():
     assert repair("XX12AB1234") == (None, -1)
     assert repair("MH12")[0] is None and repair("MH12AB1234567")[0] is None
-    # one extra/missing glyph can still fit another layout: that ambiguity is why frames are voted
-    assert repair("MH12AB12345")[0] == "MH12ABI2345"
+    # an extra glyph can't hide as a series letter I or O: series letters skip them
+    assert repair("MH12AB12345")[0] is None
+
+
+def test_series_skips_i_and_o_and_common_layout_wins_ties():
+    assert repair("KL2OXP6219")[0] == "KL20XP6219"  # not district 2, series "OXP"
+    assert repair("MH2IVV5690")[0] == "MH21VV5690"
+    assert repair("DL3CAF1234") == ("DL3CAF1234", 0)  # real 1-digit district, 3-letter series stays
     assert repair("MHI2A8I2O4")[0] is None  # needs 4 swaps
 
 
@@ -42,7 +48,7 @@ def test_voter_reads_when_frames_agree_and_fixes_single_frame_errors():
 
 
 def test_voter_abstains_on_too_few_or_disagreeing_reads():
-    assert _voter(["MH12AB1234", "MH12AB1234"]).status == "unread"
+    assert _voter(["MH12AB1234"]).status == "unread"
     v = _voter(["MH12AB1234", "MH12AB7834", "MH12AB5634", "MH12AB9034"])
     assert v.status == "unread" and "disagree" in v.reason
     assert _voter(["garbage", "XX", "", "MH12"]).status == "unread"

@@ -1,0 +1,48 @@
+{
+ "frame_exact": 0.3375,
+ "frame_exact_after_repair": 0.5554166666666667,
+ "by_text_height": {
+  "< 14 px": {
+   "frames": 600,
+   "raw": 0.14,
+   "repaired": 0.25166666666666665
+  },
+  "14-20 px": {
+   "frames": 449,
+   "raw": 0.3051224944320713,
+   "repaired": 0.4766146993318486
+  },
+  "20-28 px": {
+   "frames": 727,
+   "raw": 0.4126547455295736,
+   "repaired": 0.6850068775790922
+  },
+  ">= 28 px": {
+   "frames": 624,
+   "raw": 0.46314102564102566,
+   "repaired": 0.7532051282051282
+  }
+ },
+ "vehicle": {
+  "best frame": {
+   "correct": 0.5166666666666667,
+   "wrong": 0.48333333333333334,
+   "none": 0.0
+  },
+  "majority": {
+   "correct": 0.49333333333333335,
+   "wrong": 0.5066666666666667,
+   "none": 0.0
+  },
+  "RoadWarden": {
+   "correct": 0.6066666666666667,
+   "wrong": 0.03,
+   "none": 0.36333333333333334
+  }
+ },
+ "vehicles": 300,
+ "frames_per_vehicle": 8,
+ "seed": 2026,
+ "voter": "defaults",
+ "ocr": "EasyOCR (Apache-2.0), allowlist A-Z0-9"
+}
