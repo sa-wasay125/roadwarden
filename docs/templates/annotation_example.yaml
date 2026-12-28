@@ -1,0 +1,34 @@
+# Labels for one clip. Save next to the video with the same name: <clip>.yaml
+# Check with:  roadwarden check-labels data/clips/
+clip: jn01_20261230_1815_dusk_01.mp4
+scene: configs/scenes/jn01.yaml     # calibration used for this site
+duration_s: 300
+complete: true        # true = EVERY violation in the clip is labelled (required for precision)
+conditions:
+  time_of_day: dusk   # day | dusk | night
+  weather: clear      # clear | overcast | rain
+  crowd: high         # low | medium | high
+
+events:
+  - type: triple_riding
+    t: 133.0                   # seconds into the clip
+    where: [0.42, 0.61]        # rough point on the vehicle at time t (fractions of frame width, height)
+    vehicle: motorcycle
+    notes: "also no helmets"
+
+  - type: no_helmet
+    t: 133.0
+    where: [0.42, 0.61]
+    vehicle: motorcycle
+
+  - type: red_light
+    t: 220.4                   # the moment it crosses the stop line
+    where: [0.55, 0.48]
+    vehicle: car
+    plate: TS09EA1234          # ONLY if clearly readable; omit otherwise
+
+  - type: speed_reference      # known-speed drive (speed-test clips only)
+    t: 12.0
+    where: [0.50, 0.70]
+    vehicle: car
+    speed_gps_kmh: 30

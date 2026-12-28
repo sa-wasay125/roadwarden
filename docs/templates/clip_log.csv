@@ -1,0 +1,3 @@
+file,site,date,start_time,category,time_of_day,weather,crowd,camera_height_m,angle_deg,fps,lens,signal_visible,stop_line_visible,calib_points_measured,notes
+jn01_20261230_1815_dusk_01.mp4,jn01,2026-12-30,18:15,junction,dusk,clear,high,6,35,30,1x,yes,yes,no,"2:13 bike 3 riders no helmets; 3:40 car jumps red"
+spd01_20261231_1000_day_01.mp4,spd01,2026-12-31,10:00,speed_test,day,clear,low,7,40,60,1x,no,no,"yes: 3.5 m x 20 m rectangle","passes: 10:02 20 km/h, 10:03 30 km/h, 10:05 40 km/h (GPS)"

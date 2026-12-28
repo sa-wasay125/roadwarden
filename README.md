@@ -8,7 +8,7 @@
   <img alt="YOLO" src="https://img.shields.io/badge/YOLO-yolo26n-111F68">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-48%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-61%20passing-brightgreen">
   <img alt="Status" src="https://img.shields.io/badge/status-day%203%20of%2019-orange">
 </p>
 
@@ -93,6 +93,7 @@ pip install -e ".[vision,ui,dev]"
 roadwarden calibrate --source video.mp4 --scene configs/scene_sample.yaml --out runs/calibration.jpg
 roadwarden run       --source video.mp4 --scene configs/scene_sample.yaml --out runs/demo
 roadwarden simulate  --n 10 --sigma 5        # score the rules on simulated traffic
+roadwarden check-labels data/clips/          # validate your clip labels
 pytest -q
 ```
 
@@ -127,7 +128,7 @@ signal:
 
 | Metric | Now | Target |
 |---|---|---|
-| Unit + regression tests | **48 / 48 passing** | all green |
+| Unit + regression tests | **61 / 61 passing** | all green |
 | Decision-logic F1, held-out simulated benchmark (σ = 3 px, 5% missed) | **1.000** (baseline 0.627) | ≥ 0.95 |
 | Simulated false alarms per hour | **0.0** (baseline 43.4) | ≤ 0.5 |
 | Speed error, simulated highway (400 cars, 2 px calibration error) | **1.5 km/h MAE**, 95% CI coverage **96%** | ≤ 3 km/h |
@@ -215,6 +216,7 @@ roadwarden/
 ├── signal.py        Signal state from ROI / auto-detected light / schedule, flicker-smoothed
 ├── association.py   Rider ↔ two-wheeler ownership
 ├── geometry.py      Line side & crossing · polygons · IoU · homography
+├── annotations.py   Ground-truth label format (YAML per clip) + validator
 ├── speed.py         Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
 ├── config.py        Scene + runtime config (YAML)
 ├── pipeline.py      Frame loop
@@ -239,7 +241,7 @@ scripts/             Reproducible figures
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding, illegal-parking rules · traffic simulator · baseline ablation
 - [x] **Day 3:** Overspeed: homography → km/h with 95% CI, Monte Carlo calibration error, metric-grid calibration check
-- [ ] **Days 4–5:** Data collection & labelling (Indian junctions: day / night / rain)
+- [ ] **Days 4–5:** Data collection & labelling (Indian junctions: day / night / rain): [recording guide](docs/RECORDING_GUIDE.md), [label format](docs/templates/annotation_example.yaml) and `roadwarden check-labels` ready
 - [ ] **Days 6–7:** Train helmet + plate models, plate OCR with abstain
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups
 - [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)

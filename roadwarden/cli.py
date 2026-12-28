@@ -76,6 +76,22 @@ def cmd_simulate(a):
     print(json.dumps(score(res), indent=2))
 
 
+def cmd_check_labels(a):
+    """Validate ground-truth label files (one YAML per clip)."""
+    import sys
+
+    from .annotations import check_dir
+
+    n, problems = check_dir(a.path)
+    for path, errs in problems.items():
+        print(f"✗ {path}")
+        for e in errs:
+            print(f"    - {e}")
+    print(f"{n - len(problems)}/{n} label files OK")
+    if problems:
+        sys.exit(1)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="roadwarden")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -114,6 +130,10 @@ def main(argv=None):
     s.add_argument("--sigma", type=float, default=3.0, help="box jitter (px)")
     s.add_argument("--dropout", type=float, default=0.05, help="missed-detection rate")
     s.set_defaults(fn=cmd_simulate)
+
+    k = sub.add_parser("check-labels", help="validate clip label files (YAML)")
+    k.add_argument("path", help="folder with <clip>.yaml label files")
+    k.set_defaults(fn=cmd_check_labels)
 
     a = p.parse_args(argv)
     a.fn(a)
