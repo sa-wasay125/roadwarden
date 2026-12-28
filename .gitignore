@@ -6,6 +6,7 @@ runs/
 data/
 weights/*.pt
 !weights/helmet_cls.pt
+!weights/plate_det.pt
 runs_*.log
 *.onnx
 *.zip

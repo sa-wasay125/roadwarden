@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-89%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-98%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%206%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%207%20of%2019-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -66,7 +66,7 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
 | **False alarms** from jittery boxes, pedestrians counted as riders | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged | ✅ built |
 | **Unproven accuracy**: F1 on a few dozen images | Held-out simulated benchmarks with a baseline ablation now; **event-level benchmark on real video** with per-violation 95% confidence intervals and false alarms per camera-hour | ✅ simulated<br>🔨 real video: Day 12 |
 | **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command proves nothing was altered | 🔨 Days 8–9 |
-| **Guessed plates** | Multi-frame voting with Indian plate grammar; abstains as `UNREADABLE` when unsure | 🔨 Days 6–7 |
+| **Guessed plates** | Plate detector + OCR + Indian plate grammar, voted across frames; abstains as unread when frames disagree: **3% wrong plates vs 48%** for best-frame OCR | ✅ built |
 
 ## 🚦 Six violations
 
@@ -101,9 +101,9 @@ flowchart LR
     G --> L[(🔗 Hash-chained<br/>ledger)]
     L --> R[👤 Human review<br/>control room]
     classDef planned stroke-dasharray: 5 5
-    class V,P,L,R,G planned
+    class V,L,R,G planned
 ```
-<p align="center"><sub>Dashed boxes are planned (Days 6–15). Everything else is built and tested.</sub></p>
+<p align="center"><sub>Dashed boxes are planned (Days 8–15). Everything else is built and tested.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
 0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
@@ -112,9 +112,19 @@ Strong evidence decides in a few frames; ambiguous evidence waits instead of gue
 
 <p align="center"><img src="docs/assets/sprt.png" alt="SPRT evidence over frames" width="80%"></p>
 
-**Plates are read, never guessed** *(planned, Days 6–7)*. Multi-frame per-character voting → Indian plate grammar (standard + BH series) →
-state-code check → position-aware fixes (`O↔0`, `I↔1`). If it isn't confident, the plate is stored as **`UNREADABLE`**.
-A wrong plate is worse than no plate.
+**Plates are read, never guessed.** A wrong plate fines an innocent owner, so it is worse than no plate.
+For every vehicle, RoadWarden finds the plate (a detector trained on Indian plates, mAP@0.5 **0.960**), reads it in
+many frames, and fits each reading to the Indian plate grammar: state code, district, series (which never uses I or O) and
+number, plus the BH series. Look-alike glyphs (`O↔0`, `Z↔2`, `B↔8`) are swapped only where the grammar requires it.
+The layout is then chosen jointly across frames, and every character is voted by confidence. Frames that disagree
+make the plate **unread**, and it goes to a human.
+
+<p align="center"><img src="docs/assets/plate_ocr.png" alt="Plate reading: correct, wrong and unread per method" width="90%"></p>
+
+On a held-out synthetic benchmark (300 vehicles × 8 frames, real OCR), **3.0% of vehicles got a wrong plate,
+vs. 48.3%** for the usual "most confident frame" approach, while reading more plates correctly
+(60.7% vs 51.7%). Thresholds were tuned on a separate seed
+([report](docs/results/plate_ocr.md)). Plates here are rendered, so real-camera accuracy comes from the labelled clips.
 
 ## ⚡ Quick start
 
@@ -122,7 +132,7 @@ A wrong plate is worse than no plate.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 89 tests, no model needed
+pytest -q                                    # 98 tests, no model needed
 ```
 
 | Command | What it does |
@@ -274,6 +284,7 @@ roadwarden/
 ├── sprt.py           Sequential Probability Ratio Test
 ├── signal.py         Signal state from ROI / auto-detected light / schedule
 ├── association.py    Rider ↔ two-wheeler ownership
+├── plates.py         Plate detector, OCR, grammar repair, per-vehicle vote + abstain
 ├── helmet.py         Head crop + helmet classifier wrapper · helmet_data.py: leakage-safe dataset builder
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
 ├── annotations.py    Ground-truth label format (YAML per clip) + validator
@@ -290,7 +301,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-6%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-7%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -298,7 +309,7 @@ tests/                Unit + end-to-end tests
 - [x] **Days 4–5 (tools):** [Recording guide](docs/RECORDING_GUIDE.md) · [label format](docs/templates/annotation_example.yaml) · offline labelling tool · label checker
 - [ ] **Days 4–5 (field work):** Record and label 40+ clips of Indian junctions (day / night / rain)
 - [x] **Days 6–7 (helmet):** Helmet classifier: **96.5%** on held-out photos, per-rider sequential test, simulated benchmark
-- [ ] **Days 6–7 (plates):** Plate detector, plate OCR with abstain
+- [x] **Days 6–7 (plates):** Plate detector (mAP@0.5 0.960), OCR with grammar repair, per-vehicle vote that abstains: 3% wrong plates vs 48%
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups
 - [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)
 - [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
@@ -334,7 +345,9 @@ for the dataset is recorded with permission and anonymised.
   and a permissively licensed detector backend is planned for Day 16.
 - **Day 1 tracking clip:** Intel IoT DevKit [sample-videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0, modified.
 - **Helmet training data:** EdgeVision Dataset, Gajjar et al. (2026), Mendeley Data, [doi:10.17632/j82bnw7gsr.1](https://doi.org/10.17632/j82bnw7gsr.1), CC BY 4.0, cropped and resized.
-- **`weights/helmet_cls.pt`** is fine-tuned from Ultralytics weights, so it is AGPL-3.0 ([model card](weights/README.md)).
+- **Plate training data:** IURS Indian Number Plate Dataset (NPDS), Talaviya et al., Mendeley Data, [doi:10.17632/sxrnr7hwtk.1](https://doi.org/10.17632/sxrnr7hwtk.1), CC BY 4.0, re-split and converted.
+- **OCR:** [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0.
+- **`weights/helmet_cls.pt`** and **`weights/plate_det.pt`** are fine-tuned from Ultralytics weights, so they are AGPL-3.0 ([model cards](weights/README.md)).
 - Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.
 
 <p align="center"><sub>Built by <a href="https://github.com/sa-wasay125">@sa-wasay125</a> · ⭐ Star the repo to follow the 19-day build</sub></p>

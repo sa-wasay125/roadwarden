@@ -166,6 +166,38 @@ def tune(data: list[dict]) -> dict:
     return best[1]
 
 
+def chart(res: dict, path: Path) -> None:
+    """Stacked bars: per vehicle, how often each method gives the right plate, a wrong one, or none."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    names = list(res["vehicle"])[::-1]
+    segs = [("correct", "correct plate", "#30a46c"), ("wrong", "wrong plate", "#e5484d"),
+            ("none", "unread → human", "#c1c8cd")]
+    fig, ax = plt.subplots(figsize=(10, 2.6), dpi=160)
+    left = [0.0] * len(names)
+    for key, label, col in segs:
+        vals = [res["vehicle"][n][key] * 100 for n in names]
+        ax.barh(names, vals, left=left, color=col, label=label, height=0.62, edgecolor="white", lw=1.5)
+        for i, (l, v) in enumerate(zip(left, vals)):
+            if v >= 2.5:
+                ax.text(l + v / 2, i, f"{v:.0f}%", ha="center", va="center", fontsize=9 if v >= 6 else 7.5,
+                        color="white" if key != "none" else "#3c4043", fontweight="bold")
+        left = [l + v for l, v in zip(left, vals)]
+    ax.set_xlim(0, 100)
+    ax.set_xlabel(f"% of {res['vehicles']} vehicles (held-out seed)")
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    ax.legend(frameon=False, ncol=3, loc="lower left", bbox_to_anchor=(-0.01, 0.98), fontsize=9)
+    fig.suptitle("Plate reading: one plate per vehicle from 8 video frames", x=0.01, ha="left", fontsize=12,
+                 fontweight="bold", y=1.0)
+    fig.tight_layout()
+    fig.savefig(path, bbox_inches="tight")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vehicles", type=int, default=300)
@@ -214,6 +246,7 @@ seed treating one wrong plate as five times worse than one abstention.
 
 Over all frames: raw {res['frame_exact']:.1%}, after format repair {res['frame_exact_after_repair']:.1%}.
 """)
+    chart(res, ROOT / "docs/assets/plate_ocr.png")
     print(json.dumps({k: res[k] for k in ("frame_exact", "frame_exact_after_repair", "vehicle", "voter")}, indent=1))
 
 

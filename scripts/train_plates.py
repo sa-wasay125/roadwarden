@@ -19,7 +19,13 @@ def evaluate(weights: str, data: str, imgsz: int) -> dict:
     m = YOLO(weights, task="detect")
     r = m.val(data=data, split="test", imgsz=imgsz, batch=16, device="cpu", plots=False, verbose=False)
     p, rc = float(r.box.mp), float(r.box.mr)
-    return {"weights": Path(weights).name, "test_images": int(r.seen) if hasattr(r, "seen") else None,
+    import yaml
+
+    d = yaml.safe_load(Path(data).read_text())
+    lbl = Path(d["path"]) / d["test"].replace("images", "labels")
+    n_img = len(list(lbl.glob("*.txt")))
+    n_obj = sum(len(f.read_text().split("\n")) - 1 for f in lbl.glob("*.txt"))
+    return {"weights": Path(weights).name, "test_images": n_img, "test_plates": n_obj,
             "precision": p, "recall": rc, "f1": 2 * p * rc / max(p + rc, 1e-9),
             "map50": float(r.box.map50), "map50_95": float(r.box.map),
             "speed_ms": {k: round(v, 1) for k, v in r.speed.items()}}
@@ -32,6 +38,8 @@ def report(res: dict, out: Path) -> None:
 Test photos were never seen in training: augmented copies were grouped by original photo and
 near-identical photos merged before splitting (the dataset's own splits leak). The source images are
 heavily augmented (grayscale, noise, flips), so this measures detection on altered photos, not live video.
+
+{res['test_images']} test photos with {res['test_plates']} plates.
 
 | Metric | Value |
 |---|---|
