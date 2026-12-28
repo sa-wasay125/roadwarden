@@ -5,55 +5,88 @@
 <p align="center">
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="YOLO" src="https://img.shields.io/badge/YOLO-yolo26n-111F68">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <img alt="Tests" src="https://img.shields.io/badge/tests-65%20passing-brightgreen">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%203%20of%2019-orange">
+  <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%206%20of%2019-orange">
+</p>
+
+<h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
+
+<p align="center">
+  Runs on an ordinary laptop CPU · catches six violations · measures speed with honest error bars ·<br>
+  reads plates or says <code>UNREADABLE</code> · keeps a human in the loop for every decision
 </p>
 
 <p align="center">
-  <b>Detects six traffic violations from ordinary CCTV video, reads number plates without guessing,<br>
-  and produces tamper-evident evidence that a human approves before anything is final.</b>
-</p>
-
-<p align="center">
-  <a href="#-why-roadwarden">Why</a> ·
+  <a href="#-see-it-work">Demo</a> ·
+  <a href="#-at-a-glance">Results</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-quick-start">Quick start</a> ·
-  <a href="#-results">Results</a> ·
   <a href="#%EF%B8%8F-roadmap">Roadmap</a> ·
   <a href="SCOPE.md">Full scope</a>
 </p>
 
----
+<br>
+
+## 🎬 See it work
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Simulator: a bike with three riders is flagged, a car stopping at the red light is left alone, and a car jumping the red light is confirmed" width="88%">
+</p>
+
+<p align="center"><sub>
+The real engine on simulated traffic with noisy detections. A bike carrying <b>three riders</b> is confirmed on green.
+A car that <b>stops at the line</b> raises no alarm. A car <b>2.4 s into the red</b> is confirmed at 0.99.
+The evidence meter is the sequential test that makes each decision. Reproduce with <code>python scripts/render_demo_gif.py</code>.
+</sub></p>
+
+## 📊 At a glance
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%"><h2>1.000</h2><sub><b>decision F1</b><br>naive baseline: 0.627</sub></td>
+    <td align="center" width="25%"><h2>0 / hr</h2><sub><b>false alarms</b><br>naive baseline: 43 / hr</sub></td>
+    <td align="center" width="25%"><h2>1.5 km/h</h2><sub><b>speed error (MAE)</b><br>with a 95% interval</sub></td>
+    <td align="center" width="25%"><h2>0 / 122</h2><sub><b>legal cars flagged</b><br>for speeding</sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>
+Held-out simulated benchmarks (rules tuned on different seeds). These test the <b>decision logic</b>, not the detector.
+The real-video benchmark (40+ clips, per-violation F1 with 95% CI) comes on Day 12. <a href="#-results-in-depth">Details and caveats ↓</a>
+</sub></p>
 
 ## 💡 Why RoadWarden
 
-Most student and hackathon violation detectors share three weaknesses. RoadWarden is designed around fixing them:
+Most student and hackathon violation detectors share three weaknesses. RoadWarden is built around fixing them.
 
 | Common weakness | What RoadWarden does instead |
 |---|---|
 | **False alarms** from jittery boxes, pedestrians counted as riders, guessed plates | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged |
-| **Weak evidence**: a screenshot that anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**; one command proves nothing was altered |
-| **Unproven accuracy**: F1 on a few dozen images | **Event-level benchmark** on real video, per-violation scores, **95% confidence intervals**, and false alarms per camera-hour |
+| **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command proves nothing was altered |
+| **Unproven accuracy**: F1 on a few dozen images | **Event-level benchmark** on real video, per-violation scores, **95% confidence intervals**, false alarms per camera-hour |
 
-## 🚦 Violations detected
+## 🚦 Six violations
 
-| | Violation | How |
-|---|---|---|
-| 🔴 | **Red-light / stop-line jump** | Signal state (light colour, auto-detected light, or controller schedule) + hysteresis crossing |
-| ↩️ | **Wrong-way driving** | Lane polygons with expected direction vs. smoothed velocity |
-| 🏎️ | **Overspeeding** | Ground-plane homography → real km/h with a **95% confidence interval**; flagged only if the *lower bound* exceeds limit + tolerance |
-| 👥 | **Triple riding** | One-owner rider ↔ bike assignment with pedestrian rejection |
-| ⛑️ | **No helmet** | Custom-trained helmet classifier on zoomed head crops |
-| 🅿️ | **Illegal parking** | Stationary dwell time inside no-parking zones |
+<table>
+  <tr>
+    <td width="33%" valign="top"><h4>🔴 Red-light jump</h4>Signal state from the light, an auto-found light, or the controller schedule. Hysteresis crossing, amber grace period, depth check.<br><br><sub>✅ working</sub></td>
+    <td width="33%" valign="top"><h4>↩️ Wrong-way</h4>Lane polygons with an expected direction vs. the smoothed velocity, confirmed sequentially.<br><br><sub>✅ working</sub></td>
+    <td width="33%" valign="top"><h4>🏎️ Overspeed</h4>Ground-plane homography → real km/h with a 95% interval. Flagged only if the <i>lower bound</i> beats limit + tolerance.<br><br><sub>✅ working</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><h4>👥 Triple riding</h4>One-owner rider ↔ bike assignment, so a pedestrian next to a bike is never counted.<br><br><sub>✅ working</sub></td>
+    <td valign="top"><h4>🅿️ Illegal parking</h4>Dwell time in no-parking zones that survives missed frames and tracker ID switches.<br><br><sub>✅ working</sub></td>
+    <td valign="top"><h4>⛑️ No helmet</h4>Head crops of each rider → custom-trained classifier → per-rider sequential test.<br><br><sub>🔨 in progress (Days 6–7)</sub></td>
+  </tr>
+</table>
 
 ## 🧠 How it works
 
 ```mermaid
 flowchart LR
-    A[🎥 Video] --> B[YOLO26n<br/>detection]
+    A[🎥 Video] --> B[YOLO<br/>detection]
     B --> C[ByteTrack<br/>tracking]
     C --> D[Kalman<br/>smoothing]
     D --> E{Violation rules}
@@ -68,37 +101,35 @@ flowchart LR
     L --> R[👤 Human review<br/>control room]
 ```
 
-### Decisions by sequential test, not fixed voting
+**Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
+0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
+confidence-weighted evidence, and a violation is confirmed only once it meets a set false-alarm rate (α = 1%).
+Strong evidence decides in a few frames; ambiguous evidence waits instead of guessing.
 
-A fixed "3 of 5 frames" rule fires on detector flicker and treats a 0.4-confidence box the same as a 0.95 one.
-RoadWarden uses **Wald's Sequential Probability Ratio Test**: each frame adds confidence-weighted evidence, and a
-violation is confirmed only when the evidence meets a configured false-alarm rate (default α = 1%).
+<p align="center"><img src="docs/assets/sprt.png" alt="SPRT evidence over frames" width="80%"></p>
 
-<p align="center"><img src="docs/assets/sprt.png" alt="SPRT evidence over frames" width="85%"></p>
-
-### Plates are read, never guessed
-
-Multi-frame, per-character confidence voting → Indian plate grammar (standard + BH series) → state-code check →
-position-aware fixes (`O↔0`, `I↔1`, …). If the result isn't confident, the plate is recorded as **`UNREADABLE`**.
+**Plates are read, never guessed.** Multi-frame per-character voting → Indian plate grammar (standard + BH series) →
+state-code check → position-aware fixes (`O↔0`, `I↔1`). If it isn't confident, the plate is stored as **`UNREADABLE`**.
 A wrong plate is worse than no plate.
 
 ## ⚡ Quick start
 
 ```bash
-git clone <this-repo> && cd roadwarden
+git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-
-# put yolo26n.pt (or yolo11n.pt) in weights/
-roadwarden calibrate --source video.mp4 --scene configs/scene_sample.yaml --out runs/calibration.jpg
-roadwarden run       --source video.mp4 --scene configs/scene_sample.yaml --out runs/demo
-roadwarden simulate  --n 10 --sigma 5        # score the rules on simulated traffic
-roadwarden label                             # offline video labelling tool (opens in browser)
-roadwarden check-labels data/clips/          # validate your clip labels
-pytest -q
+pytest -q                                    # 65 tests, no model needed
 ```
 
-**Outputs:** `annotated.mp4` (H.264, violations highlighted) · `violations.jsonl` · `tracks.jsonl` (per-frame smoothed tracks) · `stats.json`
+| Command | What it does |
+|---|---|
+| `roadwarden calibrate --source v.mp4 --scene s.yaml` | Draws your stop line, lanes and a metric grid on the first frame, and reports reprojection error |
+| `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` |
+| `roadwarden simulate --n 10 --sigma 5` | Scores the rules on simulated traffic with ground truth |
+| `roadwarden label` | Opens the **offline labelling tool**: play a clip, press 1–7, click the vehicle, save YAML |
+| `roadwarden check-labels data/clips/` | Validates label files before they reach the benchmark |
+
+Put detector weights (e.g. `yolo26n.pt`) in `weights/`.
 
 <details>
 <summary><b>Scene calibration format</b> (normalized coordinates, so one file works at any resolution)</summary>
@@ -123,128 +154,118 @@ signal:
 ```
 </details>
 
-## 📊 Results
+## 🔬 Results in depth
 
-> Full benchmark (≥ 40 real videos, per-violation F1 with 95% CI) lands on **Day 12**. These are honest Day 1 numbers.
+### Decision logic vs. a naive baseline (simulated)
 
-| Metric | Now | Target |
-|---|---|---|
-| Unit + regression tests | **65 / 65 passing** | all green |
-| Decision-logic F1, held-out simulated benchmark (σ = 3 px, 5% missed) | **1.000** (baseline 0.627) | ≥ 0.95 |
-| Simulated false alarms per hour | **0.0** (baseline 43.4) | ≤ 0.5 |
-| Speed error, simulated highway (400 cars, 2 px calibration error) | **1.5 km/h MAE**, 95% CI coverage **96%** | ≤ 3 km/h |
-| Legal-speed cars flagged (simulated) | **0 / 122** | 0 |
-| End-to-end throughput (shared 4-core cloud CPU, imgsz 960, incl. H.264) | **9.7–18 FPS** (varies with host load) | ≥ 15 FPS, measured on Day 9 |
-| Real-video event-level F1 (detector + logic) | Day 12 | ≥ 0.92 |
+<p align="center"><img src="docs/assets/sim_benchmark.png" alt="F1 under increasing detector noise" width="90%"></p>
 
-### Simulated benchmark: decision logic vs. a naive baseline
+The simulator ([`sim.py`](roadwarden/sim.py)) generates **10 scenario types with ground truth**, 6 of which must **not**
+fire: a car stopping with its bumper at the line, crossing on amber, cross traffic, two riders with a pedestrian
+alongside, a brief stop in a no-parking zone. Detections get box jitter, occlusion bursts, missed frames and tracker
+ID switches.
 
-<p align="center"><img src="docs/assets/sim_benchmark.png" alt="F1 under increasing detector noise" width="92%"></p>
-
-A traffic simulator ([`roadwarden/sim.py`](roadwarden/sim.py)) generates **10 scenario types with ground truth**,
-including 6 that must **not** fire: a car stopping with its bumper at the line, crossing on amber, cross traffic,
-two riders with a pedestrian alongside, a brief stop in a no-parking zone. Detections get realistic noise: box
-jitter, occlusion bursts, missed frames, and tracker ID switches.
-
-| Violation (σ = 3 px, 5% missed) | RoadWarden F1 | Naive baseline F1 | RoadWarden false alarms | Baseline false alarms |
+| Violation (σ = 3 px, 5% missed) | RoadWarden F1 | Naive F1 | RoadWarden false alarms | Naive false alarms |
 |---|---|---|---|---|
 | Red-light jump | **1.000** | 0.612 | **0** | 38 |
 | Wrong-way | **1.000** | 0.606 | **0** | 39 |
 | Triple riding | **1.000** | 1.000 | **0** | 0 |
 | Illegal parking | **1.000** | 0.000 | **0** | 0 |
 
-Held-out seed (rules tuned on different seeds) · 300 episodes per setting · full sweep in
-[`docs/results/sim_benchmark.md`](docs/results/sim_benchmark.md) · reproduce with `python scripts/sim_benchmark.py`.
+Held-out seed · 300 episodes per setting · full sweep in [`sim_benchmark.md`](docs/results/sim_benchmark.md) ·
+`python scripts/sim_benchmark.py`
 
-> ⚠️ **Read this honestly:** the simulator and rules were written by the same team, so near-perfect simulated scores are
-> expected. This proves the *decision logic* holds up against noise. It does **not** measure the detector or real-world
-> accuracy. That is the Day 12 real-video benchmark.
+> ⚠️ **Read this honestly:** the simulator and the rules were written by the same person, so near-perfect simulated
+> scores are expected. They show the *decision logic* survives noise. They say nothing about the detector or
+> real-world accuracy. That is what the Day 12 real-video benchmark is for.
 
-### Speed: real km/h with honest error bars
+### Speed with honest error bars
 
-<p align="center"><img src="docs/assets/speed_benchmark.png" alt="Measured vs true speed, and share of cars flagged" width="92%"></p>
+<p align="center"><img src="docs/assets/speed_benchmark.png" alt="Measured vs true speed, and share of cars flagged" width="90%"></p>
 
 | 400 simulated cars, 20–120 km/h, fresh calibration per car (2 px click error) | Result |
 |---|---|
 | Mean absolute error / bias | **1.50 km/h** / −0.14 km/h |
 | Within ±3 km/h (≤ 100) or ±3% (> 100) | **89.8%** |
-| 95% confidence interval contains the true speed | **96.0%** |
+| 95% interval contains the true speed | **96.0%** |
 | Cars at or below the limit flagged | **0 / 122** |
 | Clear speeders (≥ 65 km/h) flagged | **226 / 226** |
 
-How it works ([`speed.py`](roadwarden/speed.py)): raw ground points → homography to metres → least-squares
-velocity over a ≤ 3 s window → statistical error **plus calibration error propagated by Monte Carlo** (the homography
-is re-fitted 64× with simulated click error, so each measurement gets its own calibration uncertainty) → flag only
-if the **95% lower bound** exceeds limit + tolerance. The driver gets the benefit of the doubt.
+Raw ground points → homography to metres → least-squares velocity over ≤ 3 s → statistical error **plus calibration
+error propagated by Monte Carlo** (the homography is refitted 64× with simulated click error) → flag only if the
+**95% lower bound** exceeds limit + tolerance. The driver gets the benefit of the doubt.
 
-<img src="docs/assets/calibration_grid.jpg" alt="Calibration check: metric grid over lane markings" width="100%">
+<p align="center"><img src="docs/assets/calibration_grid.jpg" alt="Calibration check: metric grid over lane markings" width="90%"></p>
+<p align="center"><sub><code>roadwarden calibrate</code> projects a metric grid back onto the road. If it doesn't sit on the lane
+markings, the calibration is wrong, and you find out before it produces a single speed. (Synthetic road; a 2 px click
+error moves the 60 m mark by 86 cm.)</sub></p>
 
-`roadwarden calibrate` projects a metric grid (lane width × 5 m) from your calibration back onto the frame and reports
-the reprojection error. If the grid doesn't sit on the lane markings, the calibration is wrong, and you find out
-*before* it produces a single speed. *(Synthetic road shown; 2 px click error moves the 60 m mark by 86 cm.)*
-
-### What the simulator caught (and how it was fixed)
+<details>
+<summary><b>🐛 Six bugs the simulator caught, and how they were fixed</b></summary>
+<br>
 
 | Bug found | Root cause | Fix |
 |---|---|---|
 | Cars stopping at the line flagged as red-light jumps | Kalman filter tuned for smoothness (q = 50) lagged **46 px** behind a braking car | Measured lag vs. jitter across q; chose **q = 2000** (10 px lag, still 60% less jitter) |
 | Slow red-light jumpers missed | Frames between the line and "clearly past" counted as evidence *against* | Only rolling back behind the line counts against; in-between is neutral |
-| Parked car lost after tracker ID switch | Hand-over compared single jittered boxes (overlap 0.578 vs 0.6 cutoff) | Compare averaged positions; retry during the new track's first second |
-| All speeds read ~3 km/h low, even with perfect calibration | **Truncation bias**: in/out of the calibrated area was decided on noisy points, so edge points jittered outward were dropped | Decide in/out on the smoothed position, fit on raw points |
-| 95% speed intervals covered the truth only 80% of the time | Flat 3% calibration margin underestimated far-field click error | Monte Carlo propagation of click error per measurement → 96% coverage |
-| Sample clip flagged "wrong-way" | The **sample calibration** had the lane direction backwards | Verified direction from real tracks; calibration preview + track log make this checkable |
+| Parked car lost after a tracker ID switch | Hand-over compared single jittered boxes (overlap 0.578 vs 0.6 cutoff) | Compare averaged positions; retry during the new track's first second |
+| All speeds ~3 km/h low, even with perfect calibration | **Truncation bias**: in/out of the calibrated area decided on noisy points | Decide in/out on the smoothed position, fit on raw points |
+| 95% speed intervals covered the truth only 80% of the time | Flat 3% calibration margin underestimated far-field error | Monte Carlo propagation of click error → 96% coverage |
+| Sample clip flagged "wrong-way" | The sample calibration had the lane direction backwards | Verified from real tracks; calibration preview + track log make it checkable |
+</details>
 
-### Finding: off-the-shelf models don't transfer to every camera angle
+<details>
+<summary><b>🔎 Finding: off-the-shelf models don't transfer to every camera angle</b></summary>
+<br>
 
-<img src="docs/assets/day1_tracking.gif" alt="Day 1 tracking output" width="48%" align="right">
+<img src="docs/assets/day1_tracking.gif" alt="Day 1 tracking output on a top-down parking-lot clip" width="48%" align="right">
 
 On a top-down parking-lot clip, COCO-pretrained YOLO found vehicles in only **19 / 95** sampled frames
-(yolo26n @ 960 px, conf 0.10; yolo11n was worse), and labelled this red car a *bus*.
-COCO contains very few overhead views of cars.
+(yolo26n at 960 px, conf 0.10; yolo11n was worse), and labelled this red car a *bus*. COCO has very few overhead
+views of cars.
 
-This is why RoadWarden **fine-tunes on its own labelled footage** instead of relying on pretrained weights, and why
-the benchmark reports results by camera angle, time of day, and weather.
+That's why RoadWarden **fine-tunes on its own labelled footage** instead of trusting pretrained weights, and why the
+benchmark reports results by camera angle, time of day and weather.
+
+<sub>Clip: "car-detection.mp4" by Intel IoT DevKit, <a href="https://github.com/intel-iot-devkit/sample-videos">sample-videos</a>,
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Annotated and cropped by RoadWarden.</sub>
 
 <br clear="right"/>
+</details>
 
-## 🗂️ Project structure
+<details>
+<summary><b>🗂️ Project structure</b></summary>
 
 ```
 roadwarden/
-├── detector.py      YOLO + ByteTrack → plain Detection objects (rules never import Ultralytics)
-├── tracks.py        Kalman filter on ground point · majority-vote class · track lifecycle
-├── sprt.py          Sequential Probability Ratio Test
-├── signal.py        Signal state from ROI / auto-detected light / schedule, flicker-smoothed
-├── association.py   Rider ↔ two-wheeler ownership
-├── geometry.py      Line side & crossing · polygons · IoU · homography
-├── tools/label_tool.html   Offline labelling tool (click the vehicle, save YAML)
-├── annotations.py   Ground-truth label format (YAML per clip) + validator
-├── speed.py         Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
-├── config.py        Scene + runtime config (YAML)
-├── pipeline.py      Frame loop
-├── video.py         Timestamped reader · H.264 writer
-├── overlay.py       Visualisation
-├── cli.py           `roadwarden` command: calibrate · track · run · simulate
-├── sim.py           Traffic simulator with ground truth (10 scenarios, realistic detector noise)
-└── rules/
-    ├── red_light.py     hysteresis crossing + grace period + depth check + SPRT
-    ├── wrong_way.py     smoothed velocity vs. lane direction + SPRT
-    ├── triple_riding.py one-owner rider association + SPRT
-    ├── parking.py       dwell with gap bridging + ID hand-over
-    ├── overspeed.py     lower 95% bound > limit + tolerance
-    └── baseline.py      naive rules (raw boxes, 3-of-5 voting) for ablation
-configs/             Scene, runtime and tuned ByteTrack configs
-tests/               Unit + end-to-end tests (no model needed)
-scripts/             Reproducible figures
+├── detector.py       YOLO + ByteTrack → plain Detection objects (rules never import Ultralytics)
+├── tracks.py         Kalman filter on the ground point · class voting · track lifecycle
+├── sprt.py           Sequential Probability Ratio Test
+├── signal.py         Signal state from ROI / auto-detected light / schedule
+├── association.py    Rider ↔ two-wheeler ownership
+├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
+├── annotations.py    Ground-truth label format (YAML per clip) + validator
+├── tools/label_tool.html   Offline labelling tool
+├── sim.py            Traffic simulator with ground truth
+├── pipeline.py · video.py · overlay.py · config.py · geometry.py · cli.py
+└── rules/            red_light · wrong_way · triple_riding · parking · overspeed · baseline (naive, for ablation)
+configs/              Scene, runtime and tuned ByteTrack configs
+docs/                 Recording guide, label templates, benchmark results
+scripts/              Reproducible benchmarks and figures
+tests/                Unit + end-to-end tests
 ```
+</details>
 
 ## 🗺️ Roadmap
 
+<p><img alt="progress" src="https://img.shields.io/badge/progress-5%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
-- [x] **Day 2:** Red-light, wrong-way, triple-riding, illegal-parking rules · traffic simulator · baseline ablation
-- [x] **Day 3:** Overspeed: homography → km/h with 95% CI, Monte Carlo calibration error, metric-grid calibration check
-- [ ] **Days 4–5:** Data collection & labelling (Indian junctions: day / night / rain): [recording guide](docs/RECORDING_GUIDE.md), [label format](docs/templates/annotation_example.yaml), offline labelling tool (`roadwarden label`) and `roadwarden check-labels` ready
-- [ ] **Days 6–7:** Train helmet + plate models, plate OCR with abstain
+- [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
+- [x] **Day 3:** Overspeed: homography → km/h with 95% CI, Monte Carlo calibration error, metric-grid check
+- [x] **Days 4–5 (tools):** [Recording guide](docs/RECORDING_GUIDE.md) · [label format](docs/templates/annotation_example.yaml) · offline labelling tool · label checker
+- [ ] **Days 4–5 (field work):** Record and label 40+ clips of Indian junctions (day / night / rain)
+- [ ] **Days 6–7:** Helmet classifier + plate detector, plate OCR with abstain
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups
 - [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)
 - [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
@@ -252,12 +273,34 @@ scripts/             Reproducible figures
 - [ ] **Day 16:** ONNX / OpenVINO · FastAPI · Docker
 - [ ] **Days 17–19:** Open dataset release · blog post · demo video
 
+## 🧰 Built with
+
+<p>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white">
+  <img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white">
+  <img alt="NumPy" src="https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white">
+  <img alt="SciPy" src="https://img.shields.io/badge/SciPy-8CAAE6?logo=scipy&logoColor=white">
+  <img alt="Ultralytics" src="https://img.shields.io/badge/Ultralytics%20YOLO-111F68">
+  <img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white">
+  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-007808?logo=ffmpeg&logoColor=white">
+  <img alt="pytest" src="https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white">
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white">
+</p>
+
 ## ⚖️ Responsible use
 
 RoadWarden is a research and portfolio project. It does **not** issue fines or connect to government systems.
-Every flagged event requires **human verification**, bystander faces and plates are blurred in exports, and
-footage used for the dataset is recorded with permission and anonymised.
+Every flagged event needs **human verification**, bystander faces and plates are blurred in exports, and footage
+for the dataset is recorded with permission and anonymised.
 
-## 📄 License
+## 📄 Licences and credits
 
-[MIT](LICENSE)
+- **RoadWarden's own code, figures and the demo animation:** [MIT](LICENSE).
+- **Ultralytics YOLO** (the optional `vision` extra) and its pretrained weights are **[AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main/LICENSE)**.
+  Distributing or serving RoadWarden together with them brings in AGPL terms. The rules never import Ultralytics,
+  and a permissively licensed detector backend is planned for Day 16.
+- **Day 1 tracking clip:** Intel IoT DevKit [sample-videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0, modified.
+- **Training datasets** will be listed with their licences in `DATA_SOURCES.md`. Research-only data is never redistributed.
+
+<p align="center"><sub>Built by <a href="https://github.com/sa-wasay125">@sa-wasay125</a> · ⭐ Star the repo to follow the 19-day build</sub></p>
