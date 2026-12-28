@@ -57,19 +57,28 @@ def cmd_run(a):
         cfg.model = a.model
     if a.stride:
         cfg.frame_stride = a.stride
+    from pathlib import Path
+
     if a.helmet_model:
         cfg.helmet_model = a.helmet_model
     scene = load_scene(a.scene)
     helmet = None
     if cfg.helmet_model:
-        from pathlib import Path
-
         from .helmet import HelmetClassifier
 
         if not Path(cfg.helmet_model).exists():
             raise SystemExit(f"helmet model not found: {cfg.helmet_model}")
         helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device)
-    stats = run(a.source, scene, cfg, a.out,
+    if a.plate_model:
+        cfg.plate_model = a.plate_model
+    plates = None
+    if cfg.plate_model and Path(cfg.plate_model).exists() and cfg.ocr_backend == "easyocr":
+        from .plates import PlateDetector, PlateOCR, PlateReader
+
+        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device), PlateOCR())
+    elif cfg.plate_model:
+        print(f"plate reading off (model {cfg.plate_model!r} missing or ocr_backend={cfg.ocr_backend!r})")
+    stats = run(a.source, scene, cfg, a.out, plate_reader=plates,
                 rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet),
                 write_video=not a.no_video, max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
@@ -139,6 +148,7 @@ def main(argv=None):
 
     r = sub.add_parser("run", help="detect, track and flag violations")
     r.add_argument("--helmet-model", help="helmet classifier weights (enables the no-helmet rule)")
+    r.add_argument("--plate-model", help="plate detector weights (enables plate reading; needs easyocr)")
     r.add_argument("--source", required=True)
     r.add_argument("--scene", required=True)
     r.add_argument("--config", default="configs/runtime.yaml")

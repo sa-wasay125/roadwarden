@@ -4,7 +4,7 @@ conf: 0.25
 tracker: configs/bytetrack_rw.yaml
 device: cpu
 helmet_model: weights/helmet_cls.pt   # head-crop classifier (scripts/train_helmet.py); null disables
-plate_model: null
+plate_model: weights/plate_det.pt     # plate detector (scripts/train_plates.py); null disables
 ocr_backend: easyocr
 plate_region: IN
 sprt_alpha: 0.01

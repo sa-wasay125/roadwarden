@@ -75,7 +75,7 @@ class Engine:
 
 def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
         rules: list | None = None, detector=None, write_video: bool = True,
-        max_frames: int | None = None) -> RunStats:
+        max_frames: int | None = None, plate_reader=None) -> RunStats:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     vs = VideoSource(source, stride=cfg.frame_stride)
@@ -96,6 +96,8 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
             dets, lights = detector(frame)
             ctx, found = engine.step(idx, t, frame, dets, lights)
             live, sig = ctx.tracks, ctx.signal
+            if plate_reader is not None:
+                plate_reader.update(idx, frame, live)
             for v in found:
                 stats.violations.append(v)
                 vlog.write(json.dumps(v.to_dict()) + "\n")
@@ -121,5 +123,12 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
         vlog.close()
         if writer:
             writer.close()
+    if plate_reader is not None:  # plates are decided once all frames of a vehicle are in
+        for v in stats.violations:
+            pv = plate_reader.verdict(v.details.get("bike_track_id", v.track_id))
+            v.details.update(plate=pv.plate, plate_status=pv.status, plate_reads=pv.n_reads,
+                             plate_agreement=round(pv.agreement, 3), plate_reason=pv.reason)
+        with (out / "violations.jsonl").open("w") as f:
+            f.writelines(json.dumps(v.to_dict()) + "\n" for v in stats.violations)
     (out / "stats.json").write_text(json.dumps(stats.as_dict(), indent=2))
     return stats

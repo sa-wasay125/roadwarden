@@ -1,0 +1,266 @@
+"""Number plates: detect, read, repair against the Indian format, and vote per vehicle, or abstain.
+
+A wrong plate on a challan is worse than no plate: it fines an innocent owner. So a reading is only
+returned when many frames of the same vehicle agree on a string that is a valid Indian registration.
+Anything less is reported as unread, for a human to check.
+
+    LL  DD  LLL  DDDD      state, district (1-2 digits), series (0-3 letters), number
+    DD  BH  DDDD L(L)      Bharat series
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+
+import numpy as np
+
+STATE_CODES = frozenset(
+    "AN AP AR AS BR CH CG DD DL DN GA GJ HR HP JK JH KA KL LA LD MP MH MN ML MZ NL OD OR PY PB RJ "
+    "SK TN TS TG TR UP UK UA WB".split()
+)
+# OCR mix-ups between look-alike glyphs, used only where the format demands the other kind
+TO_DIGIT = {"O": "0", "Q": "0", "D": "0", "U": "0", "I": "1", "L": "1", "T": "1", "J": "1", "Z": "2",
+            "S": "5", "B": "8", "G": "6", "A": "4", "Y": "7"}
+TO_LETTER = {"0": "O", "1": "I", "2": "Z", "5": "S", "8": "B", "6": "G", "4": "A", "7": "T"}
+PLATE_RE = re.compile(r"^([A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2})$")
+
+
+def _templates() -> list[str]:
+    t = ["LL" + "D" * d + "L" * k + "DDDD" for d in (1, 2) for k in (0, 1, 2, 3)]
+    return t + ["DDBHDDDDL", "DDBHDDDDLL"]
+
+
+TEMPLATES = _templates()
+
+
+def clean(text: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", text.upper())
+
+
+def fit(text: str, tpl: str) -> tuple[str, int] | None:
+    """Fit cleaned text to one layout by swapping look-alike glyphs; None if it cannot fit."""
+    if len(text) != len(tpl):
+        return None
+    out, edits = [], 0
+    for ch, want in zip(text, tpl):
+        if want in "BH":  # the literal "BH" of the Bharat series
+            fixed = want if ch == want or (want, ch) in {("B", "8"), ("H", "4")} else None
+        elif want == "L":
+            fixed = ch if ch.isalpha() else TO_LETTER.get(ch)
+        else:
+            fixed = ch if ch.isdigit() else TO_DIGIT.get(ch)
+        if fixed is None:
+            return None
+        edits += fixed != ch
+        out.append(fixed)
+    plate = "".join(out)
+    if not tpl.startswith("DD"):
+        district = plate[2:2 + tpl.count("D", 2, 4)]
+        if plate[:2] not in STATE_CODES or int(district) == 0:  # no district is numbered 0
+            return None
+    return plate, edits
+
+
+def repair(text: str, max_edits: int = 2) -> tuple[str | None, int]:
+    """Fit raw OCR text to the closest valid plate by swapping look-alike glyphs.
+
+    Returns (plate, edits), or (None, -1) when no layout fits within `max_edits` swaps or the
+    state code is unknown. Characters are never invented or dropped: a wrong length is unreadable."""
+    s = clean(text)
+    best = None
+    for tpl in TEMPLATES:
+        f = fit(s, tpl)
+        if f is None or f[1] > max_edits:
+            continue
+        key = (f[1], 0 if tpl == "LLDDLLDDDD" else 1)  # fewer swaps, then the commonest layout
+        if best is None or key < best[0]:
+            best = (key, f)
+    return best[1] if best else (None, -1)
+
+
+@dataclass
+class PlateRead:
+    text: str  # raw OCR text, lines joined top to bottom
+    conf: float
+
+
+def join_lines(results) -> PlateRead | None:
+    """EasyOCR detail=1 output -> one string. Two-row plates (most motorcycles) are read top row first."""
+    items = [(np.asarray(box, float), t, c) for box, t, c in results if clean(t)]
+    if not items:
+        return None
+    hs = [np.ptp(b[:, 1]) for b, _, _ in items]
+    rows: list[list] = []
+    for b, t, c in sorted(items, key=lambda it: it[0][:, 1].mean()):
+        cy = b[:, 1].mean()
+        if rows and abs(cy - rows[-1][0][0][:, 1].mean()) < 0.5 * np.median(hs):
+            rows[-1].append((b, t, c))
+        else:
+            rows.append([(b, t, c)])
+    parts, confs, lens = [], [], []
+    for row in rows:
+        for b, t, c in sorted(row, key=lambda it: it[0][:, 0].min()):
+            parts.append(clean(t))
+            confs.append(float(c))
+            lens.append(len(clean(t)))
+    conf = float(np.average(confs, weights=lens))
+    return PlateRead("".join(parts), conf)
+
+
+@dataclass
+class PlateVerdict:
+    plate: str | None  # None = abstained
+    status: str  # "read" | "unread"
+    n_reads: int
+    n_valid: int
+    agreement: float
+    reason: str = ""
+
+
+@dataclass
+class PlateVoter:
+    """Accumulate per-frame reads of one vehicle; decide once, abstaining unless the frames agree.
+
+    Layout first, then letters: the layout (e.g. LL DD LL DDDD) that the most confident frames can be
+    fitted to is chosen jointly, every frame is fitted to *that* layout, and each position is voted
+    by confidence. A plate is returned only if enough frames fit, and every position wins clearly."""
+
+    min_valid: int = 3
+    min_agreement: float = 0.6  # weight share of the winning glyph at the weakest position
+    min_layout_share: float = 0.5  # share of read weight that fits the chosen layout
+    max_edits: int = 2
+    edit_decay: float = 0.85
+    reads: list[tuple[str, float]] = field(default_factory=list)
+
+    def add(self, read: PlateRead | None) -> None:
+        self.reads.append((clean(read.text), read.conf) if read else ("", 0.0))
+
+    def verdict(self) -> PlateVerdict:
+        n = len(self.reads)
+        seen = [(t, w) for t, w in self.reads if t]
+        total = sum(w for _, w in seen) or 1e-9
+        best = None
+        for tpl in TEMPLATES:
+            fits = []
+            for t, w in seen:
+                f = fit(t, tpl)
+                if f and f[1] <= self.max_edits:
+                    fits.append((f[0], w * self.edit_decay ** f[1]))
+            if fits:
+                score = sum(w for _, w in fits)
+                if best is None or score > best[0]:
+                    best = (score, tpl, fits)
+        if best is None:
+            return PlateVerdict(None, "unread", n, 0, 0.0, "no read fits a plate layout")
+        score, tpl, fits = best
+        nv = len(fits)
+        if nv < self.min_valid:
+            return PlateVerdict(None, "unread", n, nv, 0.0, f"only {nv} valid reads (< {self.min_valid})")
+        out, shares = [], []
+        for i in range(len(tpl)):
+            votes: Counter = Counter()
+            for p, w in fits:
+                votes[p[i]] += w
+            ch, wt = votes.most_common(1)[0]
+            out.append(ch)
+            shares.append(wt / sum(votes.values()))
+        plate = "".join(out)
+        agreement = min(shares)
+        layout_share = score / total
+        if fit(plate, tpl) is None:
+            return PlateVerdict(None, "unread", n, nv, agreement, "vote is not a valid plate")
+        if layout_share < self.min_layout_share:
+            return PlateVerdict(None, "unread", n, nv, agreement, f"frames disagree on layout ({layout_share:.2f})")
+        if agreement < self.min_agreement:
+            return PlateVerdict(None, "unread", n, nv, agreement, f"frames disagree ({agreement:.2f})")
+        return PlateVerdict(plate, "read", n, nv, agreement)
+
+
+class PlateOCR:
+    """EasyOCR (Apache-2.0) restricted to A-Z0-9, on an upscaled grey plate crop."""
+
+    def __init__(self, gpu: bool = False):
+        import easyocr
+
+        self.reader = easyocr.Reader(["en"], gpu=gpu, verbose=False)
+
+    def __call__(self, crop: np.ndarray) -> PlateRead | None:
+        import cv2
+
+        if crop is None or crop.size == 0 or min(crop.shape[:2]) < 8:
+            return None
+        h = crop.shape[0]
+        if h < 64:
+            crop = cv2.resize(crop, None, fx=64 / h, fy=64 / h, interpolation=cv2.INTER_CUBIC)
+        grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        res = self.reader.readtext(grey, allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", detail=1,
+                                   paragraph=False)
+        return join_lines(res)
+
+
+class PlateDetector:
+    """One-class YOLO plate detector, run on a vehicle crop; returns plate boxes in frame coordinates."""
+
+    def __init__(self, weights: str, imgsz: int = 640, conf: float = 0.35, device: str = "cpu"):
+        from ultralytics import YOLO
+
+        self.model = YOLO(weights, task="detect")
+        self.imgsz, self.conf, self.device = imgsz, conf, device
+
+    def __call__(self, frame: np.ndarray, boxes=None) -> list[tuple[tuple[float, float, float, float], float]]:
+        import cv2
+
+        regions = boxes or [(0, 0, frame.shape[1], frame.shape[0])]
+        out = []
+        for x1, y1, x2, y2 in regions:
+            x1, y1 = max(0, int(x1)), max(0, int(y1))
+            sub = frame[y1:int(y2), x1:int(x2)]
+            if sub.size == 0:
+                continue
+            if sub.ndim == 3:  # trained on grayscale photos: show it grayscale video too
+                sub = cv2.cvtColor(cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+            r = self.model.predict(sub, imgsz=self.imgsz, conf=self.conf, device=self.device, verbose=False)[0]
+            for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
+                out.append(((b[0] + x1, b[1] + y1, b[2] + x1, b[3] + y1), float(c)))
+        return out
+
+
+class PlateReader:
+    """Per-track plate reading inside the frame loop, on a fixed CPU budget.
+
+    Every `every` frames each vehicle track whose box is at least `min_box_h` px tall is a
+    candidate; the `budget` largest (nearest) are read: plate detector on the vehicle crop, the most
+    confident plate is OCR'd, and the read goes to that track's PlateVoter."""
+
+    VEHICLES = {"car", "motorcycle", "bus", "truck"}
+
+    def __init__(self, detector, ocr, every: int = 3, budget: int = 2, min_box_h: float = 40, **voter_kw):
+        self.detector, self.ocr = detector, ocr
+        self.every, self.budget, self.min_box_h = every, budget, min_box_h
+        self.voter_kw = voter_kw
+        self.voters: dict[int, PlateVoter] = {}
+
+    def update(self, idx: int, frame, tracks) -> None:
+        if idx % self.every:
+            return
+        cands = [tr for tr in tracks if tr.stable_cls in self.VEHICLES and tr.box[3] - tr.box[1] >= self.min_box_h]
+        cands.sort(key=lambda tr: -(tr.box[3] - tr.box[1]))
+        for tr in cands[: self.budget]:
+            x1, y1, x2, y2 = tr.box
+            mx, my = 0.05 * (x2 - x1), 0.05 * (y2 - y1)
+            plates = self.detector(frame, [(x1 - mx, y1 - my, x2 + mx, y2 + my)])
+            voter = self.voters.setdefault(tr.id, PlateVoter(**self.voter_kw))
+            if not plates:
+                voter.add(None)
+                continue
+            (px1, py1, px2, py2), _ = max(plates, key=lambda p: p[1])
+            pw, ph = px2 - px1, py2 - py1
+            H, W = frame.shape[:2]
+            a, b = max(0, int(px1 - 0.08 * pw)), max(0, int(py1 - 0.12 * ph))
+            c, d = min(W, int(px2 + 0.08 * pw)), min(H, int(py2 + 0.12 * ph))
+            voter.add(self.ocr(frame[b:d, a:c]))
+
+    def verdict(self, track_id: int) -> PlateVerdict:
+        v = self.voters.get(track_id)
+        return v.verdict() if v else PlateVerdict(None, "unread", 0, 0, 0.0, "plate never in view")
