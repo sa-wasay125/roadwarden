@@ -117,5 +117,31 @@ class NaiveParking(Rule):
         return out
 
 
+class NaiveNoHelmet(Rule):
+    """Any person overlapping any two-wheeler; fires on 3 of the last 5 frames with P(no_helmet) > 0.5."""
+    name = "no_helmet"
+
+    def __init__(self, classifier):
+        super().__init__()
+        self.classifier = classifier
+
+    def update(self, ctx):
+        bikes = [d for d in ctx.dets if d.cls in ("motorcycle", "bicycle")]
+        people = [d for d in ctx.dets if d.cls == "person" and d.track_id not in self.fired
+                  and any(intersection_over_first(d.box, b.box) > 0.1 for b in bikes)]
+        out = []
+        for d, p in zip(people, self.classifier(ctx.frame, people) if people else []):
+            if p is None:
+                continue
+            st = self.state.setdefault(d.track_id, {"buf": deque(maxlen=5)})
+            st["last_t"] = ctx.t
+            st["buf"].append(p > 0.5)
+            if _vote(st["buf"]):
+                self.fired.add(d.track_id)
+                out.append(Violation("no_helmet", d.track_id, ctx.t, ctx.idx, p, "person", d.box))
+        self._gc(ctx.t)
+        return out
+
+
 def baseline_rules():
     return [NaiveRedLight(), NaiveWrongWay(), NaiveTripleRiding(), NaiveParking()]

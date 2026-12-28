@@ -72,6 +72,7 @@ class Episode:
     agents: list[Agent]
     duration: float
     gt: list[tuple[str, set[int]]] = field(default_factory=list)  # (type, acceptable track ids)
+    meta: dict = field(default_factory=dict)  # e.g. {"no_helmet": {ids}} for the simulated classifier
 
 
 # ---------------- scenario generators ----------------
@@ -215,6 +216,9 @@ def detections(ep: Episode, t: float, rng: random.Random, sigma=3.0, dropout=0.0
 
 def run_episode(ep: Episode, rules: list, fps=25.0, seed=0, sigma=3.0, dropout=0.05, scene=None):
     rng = random.Random(seed)
+    for r in rules:  # simulated models need the episode's ground truth
+        if hasattr(getattr(r, "classifier", None), "set_episode"):
+            r.classifier.set_episode(ep, seed)
     eng = Engine(scene or sim_scene(), rules, (W, H))
     found = []
     n = int(ep.duration * fps)
@@ -261,6 +265,116 @@ def make_episodes(n_per: int = 30, seed: int = 0, only: list[str] | None = None)
         for i in range(n_per):
             eps.append((gen(rng, i), rng.randrange(1 << 30)))
     return eps
+
+
+# ---------------- helmets ----------------
+def _riders(rng, n, no_helmet: list[bool], kind="motorcycle", start_id=1):
+    t = rng.uniform(2, 9)  # crosses on green: only the helmet rule is at stake
+    agents = _bike_with_riders(rng, n, t, start_id)
+    agents[0].cls = kind
+    scale = rng.uniform(0.75, 1.35)  # rider size varies with distance (head ~18-33 px)
+    for a in agents[1:]:
+        a.w, a.h = a.w * scale, a.h * scale
+    lacking = {agents[1 + k].id for k, nh in enumerate(no_helmet) if nh}
+    return t, agents, lacking
+
+
+def ep_no_helmet_driver(rng, i):
+    t, ag, lack = _riders(rng, 1, [True])
+    return Episode("no_helmet_driver", ag, t + 6, [("no_helmet", {x}) for x in lack], {"no_helmet": lack})
+
+
+def ep_no_helmet_pillion(rng, i):
+    t, ag, lack = _riders(rng, 2, [False, True])
+    return Episode("no_helmet_pillion", ag, t + 6, [("no_helmet", {x}) for x in lack], {"no_helmet": lack})
+
+
+def ep_no_helmet_both(rng, i):
+    t, ag, lack = _riders(rng, 2, [True, True])
+    return Episode("no_helmet_both", ag, t + 6, [("no_helmet", {x}) for x in lack], {"no_helmet": lack})
+
+
+def ep_helmets_on(rng, i):
+    t, ag, lack = _riders(rng, 2, [False, False])
+    return Episode("helmets_on", ag, t + 6, [], {"no_helmet": lack})
+
+
+def ep_pedestrian_no_helmet(rng, i):
+    t, ag, lack = _riders(rng, 1, [False])
+    bp, side = ag[0].path, rng.choice([-1, 1])
+
+    def walker(tt):
+        g = bp(tt)
+        return None if g is None else (g[0] + side * 48, g[1] + rng.uniform(-3, 3))
+    ag.append(Agent(30, "person", 30, 120, walker, conf=0.8))
+    return Episode("pedestrian_no_helmet", ag, t + 6, [], {"no_helmet": lack | {30}})
+
+
+def ep_bicycle_no_helmet(rng, i):  # no helmet law for bicycles
+    t, ag, lack = _riders(rng, 1, [True], kind="bicycle")
+    return Episode("bicycle_no_helmet", ag, t + 6, [], {"no_helmet": lack})
+
+
+HELMET_SCENARIOS = {
+    "no_helmet_driver": ep_no_helmet_driver, "no_helmet_pillion": ep_no_helmet_pillion,
+    "no_helmet_both": ep_no_helmet_both, "helmets_on": ep_helmets_on,
+    "pedestrian_no_helmet": ep_pedestrian_no_helmet, "bicycle_no_helmet": ep_bicycle_no_helmet,
+}
+
+
+def make_helmet_episodes(n_per: int = 30, seed: int = 0) -> list[tuple[Episode, int]]:
+    rng = random.Random(seed)
+    return [(gen(rng, i), rng.randrange(1 << 30)) for gen in HELMET_SCENARIOS.values() for i in range(n_per)]
+
+
+class SimHelmetClassifier:
+    """Stand-in for the helmet classifier with realistic, *correlated* errors.
+
+    logit(P(no_helmet)) = truth_sign * m_rider + e_t
+      m_rider ~ N(mu, 0.9) per rider: some riders are consistently hard (a dark cap,
+                a scarf), which a per-frame-independent noise model would hide
+      e_t     AR(1), rho 0.7, sd 1.2: motion blur / occlusion lasts several frames
+    mu is set so the per-frame accuracy equals `acc`. Small heads get weaker evidence;
+    heads under min_head_px return None (not judged), like the real classifier.
+    """
+
+    def __init__(self, acc: float = 0.85, min_head_px: float = 16.0):
+        self.acc, self.min_head_px = acc, min_head_px
+        self.mu = self._mu_for(acc)
+        self.truth: set[int] = set()
+
+    @staticmethod
+    def _mu_for(acc: float) -> float:
+        from statistics import NormalDist
+
+        # P(correct) = P(m + e > 0), m ~ N(mu, .9), e ~ N(0, 1.2)  =>  mu = z_acc * sqrt(.81 + 1.44)
+        return NormalDist().inv_cdf(acc) * (0.81 + 1.44) ** 0.5
+
+    def set_episode(self, ep: Episode, seed: int):
+        self.truth = set(ep.meta.get("no_helmet", set()))
+        self.rng = random.Random(seed ^ 0x5EED)
+        self.m: dict[int, float] = {}
+        self.e: dict[int, float] = {}
+
+    def __call__(self, frame, riders):
+        import math
+
+        from .helmet import head_box
+
+        out = []
+        for r in riders:
+            hb = head_box(r.box)
+            size = hb[2] - hb[0]
+            if size < self.min_head_px:
+                out.append(None)
+                continue
+            m = self.m.setdefault(r.track_id, self.rng.gauss(self.mu, 0.9))
+            e = 0.7 * self.e.get(r.track_id, self.rng.gauss(0, 1.2)) + self.rng.gauss(0, 1.2 * (1 - 0.49) ** 0.5)
+            self.e[r.track_id] = e
+            sharp = min(1.0, 0.6 + 0.4 * (size - self.min_head_px) / 14)  # small heads: weaker signal
+            z = (1 if r.track_id in self.truth else -1) * m * sharp + e
+            out.append(1 / (1 + math.exp(-z)))
+        return out
 
 
 # ---------------- perspective road for speed tests ----------------
