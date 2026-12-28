@@ -103,7 +103,21 @@ def square(box, pad: float = 0.15):
     return (cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2)
 
 
-def prepare(sources: list[dict], out: Path, size: int = 128, min_px: float = 12.0) -> dict:
+def jitter(box, key: str, shift: float = 0.15, scale=(0.85, 1.35)):
+    """Off-centre the crop like the live system does: there the head box is *estimated* from the
+    person box, so it is rarely centred. Seeded by `key`, so every run builds the same dataset."""
+    import random
+
+    r = random.Random(key)
+    x1, y1, x2, y2 = box
+    s = x2 - x1
+    cx, cy = (x1 + x2) / 2 + r.uniform(-shift, shift) * s, (y1 + y2) / 2 + r.uniform(-shift, shift) * s
+    s *= r.uniform(*scale)
+    return (cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2)
+
+
+def prepare(sources: list[dict], out: Path, size: int = 128, min_px: float = 12.0,
+            jitter_crops: bool = True) -> dict:
     """sources: [{"path", "name", "license", "box": "head"|"rider", "map": {...} | None, "group_regex": ...}]"""
     import cv2
 
@@ -133,7 +147,8 @@ def prepare(sources: list[dict], out: Path, size: int = 128, min_px: float = 12.
             for k, cls, hb, size_px in boxes:
                 rel = Path(sp) / cls / f"{src['name']}_{img_path.stem}_{k}.jpg"
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(out / rel), crop(img, hb, size))
+                cb = jitter(hb, f"{src['name']}/{img_path.stem}/{k}") if jitter_crops else hb
+                cv2.imwrite(str(out / rel), crop(img, cb, size))
                 rows.append({"crop": str(rel), "split": sp, "cls": cls, "source": src["name"],
                              "license": src.get("license", "unknown"), "image": str(img_path.relative_to(root)),
                              "group": g, "head_px": round(hb[2] - hb[0], 1)})

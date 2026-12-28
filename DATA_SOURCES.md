@@ -12,4 +12,5 @@ Every dataset used to train or evaluate RoadWarden is listed here with its licen
 | Dataset | Used for | Licence | Link | Status |
 |---|---|---|---|---|
 | Intel IoT DevKit sample-videos (`car-detection.mp4`) | Day 1 tracking demo | CC BY 4.0 | [github.com/intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) | used |
-| *Helmet datasets* | Helmet classifier | to confirm before use | see [Recording guide §7](docs/RECORDING_GUIDE.md) | pending |
+| **EdgeVision Dataset**: Gajjar, K., Patel, N., Patel, R., Patel, K., Dabhi, C., Trivedi, H., Goyani, M., Bhatt, C. (2026), Mendeley Data V1, doi:10.17632/j82bnw7gsr.1. 2,392 motorcycle traffic images, Helmet / NoHelmet / BikeWithRider boxes | Helmet classifier (head crops, re-split by photo) | **CC BY 4.0**, confirmed from the dataset record | [data.mendeley.com/datasets/j82bnw7gsr](https://data.mendeley.com/datasets/j82bnw7gsr/1) | used (`scripts/download_edgevision.py`) |
+| *Further helmet / plate datasets* | Helmet classifier, plate detector | to confirm before use | see [Recording guide §7](docs/RECORDING_GUIDE.md) | pending |

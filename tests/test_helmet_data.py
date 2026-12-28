@@ -70,3 +70,13 @@ def test_prepare_builds_crops_without_leakage(tmp_path):
     assert {r["cls"] for r in rows} == {"helmet", "no_helmet"}
     assert all((tmp_path / "out" / r["crop"]).exists() for r in rows)
     assert cv2.imread(str(tmp_path / "out" / rows[0]["crop"])).shape == (64, 64, 3)
+
+
+def test_jitter_is_seeded_and_bounded():
+    from roadwarden.helmet_data import jitter
+
+    b = (100, 100, 140, 140)
+    assert jitter(b, "a") == jitter(b, "a") != jitter(b, "b")
+    for k in range(200):
+        x1, y1, x2, y2 = jitter(b, str(k))
+        assert 0.84 * 40 <= x2 - x1 <= 1.36 * 40 and abs((x1 + x2) / 2 - 120) <= 0.16 * 40
