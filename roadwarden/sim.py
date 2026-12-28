@@ -63,6 +63,7 @@ class Agent:
     path: Callable
     conf: float = 0.8
     offset: tuple[float, float] = (0.0, 0.0)  # for riders: offset from a parent path
+    size_fn: Callable | None = None  # t -> (w, h) for perspective scaling
 
 
 @dataclass
@@ -202,8 +203,9 @@ def detections(ep: Episode, t: float, rng: random.Random, sigma=3.0, dropout=0.0
             continue
         s = sigma * (4.0 if rng.random() < 0.03 else 1.0)
         gx, gy = g
-        box = (gx - a.w / 2 + rng.gauss(0, s), gy - a.h + rng.gauss(0, s),
-               gx + a.w / 2 + rng.gauss(0, s), gy + rng.gauss(0, s))
+        w, h = a.size_fn(t) if a.size_fn else (a.w, a.h)
+        box = (gx - w / 2 + rng.gauss(0, s), gy - h + rng.gauss(0, s),
+               gx + w / 2 + rng.gauss(0, s), gy + rng.gauss(0, s))
         if box[2] < 0 or box[0] > W or box[3] < 0 or box[1] > H:
             continue
         conf = min(0.99, max(0.26, a.conf + rng.gauss(0, 0.08)))
@@ -259,3 +261,59 @@ def make_episodes(n_per: int = 30, seed: int = 0, only: list[str] | None = None)
         for i in range(n_per):
             eps.append((gen(rng, i), rng.randrange(1 << 30)))
     return eps
+
+
+# ---------------- perspective road for speed tests ----------------
+# World: x across the road (0..14 m), y along it (0 m = nearest calibration line).
+SPEED_WORLD = [(0.0, 0.0), (14.0, 0.0), (14.0, 60.0), (0.0, 60.0)]
+SPEED_IMAGE = [(260.0, 700.0), (1020.0, 700.0), (700.0, 230.0), (580.0, 230.0)]
+SPEED_LIMIT, SPEED_TOL = 50.0, 5.0
+
+
+def _H(img_pts, world_pts):
+    import cv2
+    import numpy as np
+
+    return cv2.findHomography(np.float32(img_pts), np.float32(world_pts))[0]
+
+
+def speed_scene(click_err_px: float = 0.0, rng: random.Random | None = None) -> Scene:
+    """Scene whose calibration is what an operator clicked: true points + click error."""
+    from .config import SpeedCalib
+
+    rng = rng or random.Random(0)
+    clicked = [(x + rng.gauss(0, click_err_px), y + rng.gauss(0, click_err_px)) for x, y in SPEED_IMAGE]
+    return Scene(name="sim-highway", speed=SpeedCalib(clicked, SPEED_WORLD, SPEED_LIMIT, SPEED_TOL),
+                 signal=SignalCfg(source="none"), normalized=False)
+
+
+def speed_episode(rng: random.Random, true_kmh: float) -> Episode:
+    """A car driving away from the camera at a constant true speed in a random lane."""
+    import numpy as np
+
+    from .geometry import apply_homography
+
+    Hinv = np.linalg.inv(_H(SPEED_IMAGE, SPEED_WORLD))
+    lane_x = rng.choice([1.75, 5.25, 8.75, 12.25])
+    v = true_kmh / 3.6
+    y0, y1 = -3.0, 75.0
+    t0 = rng.uniform(0.2, 1.0)
+    T = (y1 - y0) / v
+
+    def world(t):
+        return None if not (t0 <= t <= t0 + T) else (lane_x + rng.gauss(0, 0.0), y0 + v * (t - t0))
+
+    def img(t):
+        w = world(t)
+        return None if w is None else apply_homography(Hinv, w)
+
+    def size(t):
+        w = world(t)
+        a = apply_homography(Hinv, (w[0] - 0.9, w[1]))
+        b = apply_homography(Hinv, (w[0] + 0.9, w[1]))
+        width = abs(b[0] - a[0])
+        return width, 0.85 * width
+
+    gt = [("overspeed", {1})] if true_kmh >= SPEED_LIMIT + SPEED_TOL + 10 else []
+    name = "speeding" if gt else ("legal" if true_kmh <= SPEED_LIMIT else "grey_zone")
+    return Episode(name, [Agent(1, "car", 0, 0, img, conf=rng.uniform(0.6, 0.9), size_fn=size)], t0 + T + 0.5, gt)

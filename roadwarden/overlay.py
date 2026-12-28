@@ -39,7 +39,7 @@ def draw_scene(img, scene: Scene, signal_state: str = "unknown"):
         cv2.putText(img, f"NO PARKING {z.name}", tuple(map(int, z.polygon[0])),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1, cv2.LINE_AA)
     if scene.speed:
-        cv2.polylines(img, [_pts(scene.speed.image_points)], True, (255, 0, 255), 1, cv2.LINE_AA)
+        cv2.polylines(img, [_pts(scene.speed.image_points)], True, (255, 0, 255), 2, cv2.LINE_AA)
     if scene.signal.roi:
         x, y, w, h = map(int, scene.signal.roi)
         cv2.rectangle(img, (x, y), (x + w, y + h), SIGNAL_BGR.get(signal_state), 2)
@@ -99,4 +99,24 @@ def draw_violations(img, violations, tracks):
         cv2.putText(img, f"[{v.t:6.1f}s] #{v.track_id} {LABELS.get(v.type, v.type)}",
                     (img.shape[1] - 300, 24 + 18 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1,
                     cv2.LINE_AA)
+    return img
+
+
+def draw_metric_grid(img, scene: Scene, step_m: float = 5.0, step_x_m: float | None = 3.5):
+    """Project a metric grid from the speed calibration back onto the image.
+    If calibration is right, grid squares line up with real lane markings."""
+    from .config import homography
+    from .speed import metric_grid_lines
+
+    if not scene.speed:
+        return img
+    H = homography(scene.speed)
+    wx = [p[0] for p in scene.speed.world_points]
+    wy = [p[1] for p in scene.speed.world_points]
+    for line in metric_grid_lines(H, (min(wx), max(wx)), (min(wy), max(wy)), step_m, step_x_m):
+        cv2.polylines(img, [_pts(line)], False, (255, 0, 255), 1, cv2.LINE_AA)
+    for (ix, iy), (wxp, wyp) in zip(scene.speed.image_points, scene.speed.world_points):
+        cv2.circle(img, (int(ix), int(iy)), 5, (255, 0, 255), -1)
+        cv2.putText(img, f"({wxp:g},{wyp:g}) m", (int(ix) + 6, int(iy) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                    (255, 0, 255), 1, cv2.LINE_AA)
     return img

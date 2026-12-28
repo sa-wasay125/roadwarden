@@ -11,13 +11,21 @@ def cmd_calibrate(a):
     import cv2
 
     from .config import load_scene
-    from .overlay import draw_scene
+    from .overlay import draw_metric_grid, draw_scene
     from .video import first_frame
 
     frame = first_frame(a.source)
     h, w = frame.shape[:2]
     scene = load_scene(a.scene).to_pixels(w, h)
     draw_scene(frame, scene)
+    if scene.speed:
+        from .config import homography
+        from .speed import reprojection_error_m
+
+        draw_metric_grid(frame, scene)
+        err = reprojection_error_m(homography(scene.speed), scene.speed.image_points, scene.speed.world_points)
+        print(f"speed calibration: mean reprojection error {err:.3f} m "
+              f"({'OK' if err < 0.1 else 'CHECK POINTS: should be < 0.1 m'})")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out), frame)

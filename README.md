@@ -8,8 +8,8 @@
   <img alt="YOLO" src="https://img.shields.io/badge/YOLO-yolo26n-111F68">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-35%20passing-brightgreen">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%202%20of%2019-orange">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-48%20passing-brightgreen">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%203%20of%2019-orange">
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
 |---|---|---|
 | 🔴 | **Red-light / stop-line jump** | Signal state (light colour, auto-detected light, or controller schedule) + hysteresis crossing |
 | ↩️ | **Wrong-way driving** | Lane polygons with expected direction vs. smoothed velocity |
-| 🏎️ | **Overspeeding** | Ground-plane homography → real km/h, windowed regression, enforcement tolerance |
+| 🏎️ | **Overspeeding** | Ground-plane homography → real km/h with a **95% confidence interval**; flagged only if the *lower bound* exceeds limit + tolerance |
 | 👥 | **Triple riding** | One-owner rider ↔ bike assignment with pedestrian rejection |
 | ⛑️ | **No helmet** | Custom-trained helmet classifier on zoomed head crops |
 | 🅿️ | **Illegal parking** | Stationary dwell time inside no-parking zones |
@@ -127,9 +127,11 @@ signal:
 
 | Metric | Now | Target |
 |---|---|---|
-| Unit + regression tests | **35 / 35 passing** | all green |
+| Unit + regression tests | **48 / 48 passing** | all green |
 | Decision-logic F1, held-out simulated benchmark (σ = 3 px, 5% missed) | **1.000** (baseline 0.627) | ≥ 0.95 |
 | Simulated false alarms per hour | **0.0** (baseline 43.4) | ≤ 0.5 |
+| Speed error, simulated highway (400 cars, 2 px calibration error) | **1.5 km/h MAE**, 95% CI coverage **96%** | ≤ 3 km/h |
+| Legal-speed cars flagged (simulated) | **0 / 122** | 0 |
 | End-to-end throughput (shared 4-core cloud CPU, imgsz 960, incl. H.264) | **9.7–18 FPS** (varies with host load) | ≥ 15 FPS, measured on Day 9 |
 | Real-video event-level F1 (detector + logic) | Day 12 | ≥ 0.92 |
 
@@ -156,6 +158,29 @@ Held-out seed (rules tuned on different seeds) · 300 episodes per setting · fu
 > expected. This proves the *decision logic* holds up against noise. It does **not** measure the detector or real-world
 > accuracy. That is the Day 12 real-video benchmark.
 
+### Speed: real km/h with honest error bars
+
+<p align="center"><img src="docs/assets/speed_benchmark.png" alt="Measured vs true speed, and share of cars flagged" width="92%"></p>
+
+| 400 simulated cars, 20–120 km/h, fresh calibration per car (2 px click error) | Result |
+|---|---|
+| Mean absolute error / bias | **1.50 km/h** / −0.14 km/h |
+| Within ±3 km/h (≤ 100) or ±3% (> 100) | **89.8%** |
+| 95% confidence interval contains the true speed | **96.0%** |
+| Cars at or below the limit flagged | **0 / 122** |
+| Clear speeders (≥ 65 km/h) flagged | **226 / 226** |
+
+How it works ([`speed.py`](roadwarden/speed.py)): raw ground points → homography to metres → least-squares
+velocity over a ≤ 3 s window → statistical error **plus calibration error propagated by Monte Carlo** (the homography
+is re-fitted 64× with simulated click error, so each measurement gets its own calibration uncertainty) → flag only
+if the **95% lower bound** exceeds limit + tolerance. The driver gets the benefit of the doubt.
+
+<img src="docs/assets/calibration_grid.jpg" alt="Calibration check: metric grid over lane markings" width="100%">
+
+`roadwarden calibrate` projects a metric grid (lane width × 5 m) from your calibration back onto the frame and reports
+the reprojection error. If the grid doesn't sit on the lane markings, the calibration is wrong, and you find out
+*before* it produces a single speed. *(Synthetic road shown; 2 px click error moves the 60 m mark by 86 cm.)*
+
 ### What the simulator caught (and how it was fixed)
 
 | Bug found | Root cause | Fix |
@@ -163,6 +188,8 @@ Held-out seed (rules tuned on different seeds) · 300 episodes per setting · fu
 | Cars stopping at the line flagged as red-light jumps | Kalman filter tuned for smoothness (q = 50) lagged **46 px** behind a braking car | Measured lag vs. jitter across q; chose **q = 2000** (10 px lag, still 60% less jitter) |
 | Slow red-light jumpers missed | Frames between the line and "clearly past" counted as evidence *against* | Only rolling back behind the line counts against; in-between is neutral |
 | Parked car lost after tracker ID switch | Hand-over compared single jittered boxes (overlap 0.578 vs 0.6 cutoff) | Compare averaged positions; retry during the new track's first second |
+| All speeds read ~3 km/h low, even with perfect calibration | **Truncation bias**: in/out of the calibrated area was decided on noisy points, so edge points jittered outward were dropped | Decide in/out on the smoothed position, fit on raw points |
+| 95% speed intervals covered the truth only 80% of the time | Flat 3% calibration margin underestimated far-field click error | Monte Carlo propagation of click error per measurement → 96% coverage |
 | Sample clip flagged "wrong-way" | The **sample calibration** had the lane direction backwards | Verified direction from real tracks; calibration preview + track log make this checkable |
 
 ### Finding: off-the-shelf models don't transfer to every camera angle
@@ -188,6 +215,7 @@ roadwarden/
 ├── signal.py        Signal state from ROI / auto-detected light / schedule, flicker-smoothed
 ├── association.py   Rider ↔ two-wheeler ownership
 ├── geometry.py      Line side & crossing · polygons · IoU · homography
+├── speed.py         Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
 ├── config.py        Scene + runtime config (YAML)
 ├── pipeline.py      Frame loop
 ├── video.py         Timestamped reader · H.264 writer
@@ -199,6 +227,7 @@ roadwarden/
     ├── wrong_way.py     smoothed velocity vs. lane direction + SPRT
     ├── triple_riding.py one-owner rider association + SPRT
     ├── parking.py       dwell with gap bridging + ID hand-over
+    ├── overspeed.py     lower 95% bound > limit + tolerance
     └── baseline.py      naive rules (raw boxes, 3-of-5 voting) for ablation
 configs/             Scene, runtime and tuned ByteTrack configs
 tests/               Unit + end-to-end tests (no model needed)
@@ -209,7 +238,7 @@ scripts/             Reproducible figures
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding, illegal-parking rules · traffic simulator · baseline ablation
-- [ ] **Day 3:** Overspeed (homography → km/h) + speed calibration tool
+- [x] **Day 3:** Overspeed: homography → km/h with 95% CI, Monte Carlo calibration error, metric-grid calibration check
 - [ ] **Days 4–5:** Data collection & labelling (Indian junctions: day / night / rain)
 - [ ] **Days 6–7:** Train helmet + plate models, plate OCR with abstain
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups

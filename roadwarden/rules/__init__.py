@@ -1,5 +1,6 @@
 """Violation rules. Each rule: `update(ctx) -> list[Violation]`, fires once per track."""
 from .base import Violation
+from .overspeed import OverspeedRule
 from .parking import ParkingRule
 from .red_light import RedLightRule
 from .triple_riding import TripleRidingRule
@@ -15,7 +16,9 @@ def default_rules(scene, alpha: float = 0.01, beta: float = 0.05) -> list:
         rules.append(WrongWayRule(alpha, beta))
     if scene.parking_zones:
         rules.append(ParkingRule())
+    if scene.speed:
+        rules.append(OverspeedRule())
     return rules
 
 
-__all__ = ["Violation", "RedLightRule", "WrongWayRule", "TripleRidingRule", "ParkingRule", "default_rules"]
+__all__ = ["Violation", "RedLightRule", "WrongWayRule", "TripleRidingRule", "ParkingRule", "OverspeedRule", "default_rules"]
