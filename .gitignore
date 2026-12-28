@@ -5,6 +5,9 @@ __pycache__/
 runs/
 data/
 weights/*.pt
+!weights/helmet_cls.pt
+runs_*.log
 *.onnx
 *.zip
 *.bundle
+/*.pt

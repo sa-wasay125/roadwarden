@@ -57,8 +57,20 @@ def cmd_run(a):
         cfg.model = a.model
     if a.stride:
         cfg.frame_stride = a.stride
+    if a.helmet_model:
+        cfg.helmet_model = a.helmet_model
     scene = load_scene(a.scene)
-    stats = run(a.source, scene, cfg, a.out, rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta),
+    helmet = None
+    if cfg.helmet_model:
+        from pathlib import Path
+
+        from .helmet import HelmetClassifier
+
+        if not Path(cfg.helmet_model).exists():
+            raise SystemExit(f"helmet model not found: {cfg.helmet_model}")
+        helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device)
+    stats = run(a.source, scene, cfg, a.out,
+                rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet),
                 write_video=not a.no_video, max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
     for v in stats.violations:
@@ -126,6 +138,7 @@ def main(argv=None):
     t.set_defaults(fn=cmd_track)
 
     r = sub.add_parser("run", help="detect, track and flag violations")
+    r.add_argument("--helmet-model", help="helmet classifier weights (enables the no-helmet rule)")
     r.add_argument("--source", required=True)
     r.add_argument("--scene", required=True)
     r.add_argument("--config", default="configs/runtime.yaml")

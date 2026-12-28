@@ -1,0 +1,49 @@
+{
+ "weights": "helmet_cls.pt",
+ "test_crops": 399,
+ "test_photos": 195,
+ "accuracy": 0.9649122807017544,
+ "accuracy_ci95": [
+  0.9445663181922914,
+  0.9824175156177911
+ ],
+ "balanced_accuracy": 0.960673049845114,
+ "recall": {
+  "helmet": 0.9477611940298507,
+  "no_helmet": 0.9735849056603774
+ },
+ "precision": {
+  "no_helmet": 0.9735849056603774,
+  "helmet": 0.9477611940298507
+ },
+ "ece": 0.0299544780654757,
+ "by_head_size": {
+  "< 24 px": {
+   "n": 8,
+   "accuracy": 0.75
+  },
+  "24-40 px": {
+   "n": 23,
+   "accuracy": 0.9565217391304348
+  },
+  "40-80 px": {
+   "n": 73,
+   "accuracy": 0.9863013698630136
+  },
+  "> 80 px": {
+   "n": 295,
+   "accuracy": 0.9661016949152542
+  }
+ },
+ "by_source": {
+  "edgevision": {
+   "n": 399,
+   "accuracy": 0.9649122807017544
+  }
+ },
+ "class_counts": {
+  "helmet": 134,
+  "no_helmet": 265
+ },
+ "meets_target": true
+}

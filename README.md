@@ -6,7 +6,7 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-65%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-89%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
   <img alt="Status" src="https://img.shields.io/badge/status-day%206%20of%2019-orange">
 </p>
@@ -48,12 +48,12 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
     <td align="center" width="25%"><h2>1.000</h2><sub><b>decision F1</b><br>naive baseline: 0.627</sub></td>
     <td align="center" width="25%"><h2>0 / hr</h2><sub><b>false alarms</b><br>naive baseline: 43 / hr</sub></td>
     <td align="center" width="25%"><h2>1.5 km/h</h2><sub><b>speed error (MAE)</b><br>with a 95% interval</sub></td>
-    <td align="center" width="25%"><h2>0 / 122</h2><sub><b>legal cars flagged</b><br>for speeding</sub></td>
+    <td align="center" width="25%"><h2>96.5%</h2><sub><b>helmet classifier</b><br>on held-out photos</sub></td>
   </tr>
 </table>
 
 <p align="center"><sub>
-Held-out simulated benchmarks (rules tuned on different seeds). These test the <b>decision logic</b>, not the detector.
+First three: held-out simulated benchmarks of the <b>decision logic</b> (rules tuned on different seeds). Helmet: a trained model on real photos it never saw.
 The real-video benchmark (40+ clips, per-violation F1 with 95% CI) comes on Day 12. <a href="#-results-in-depth">Details and caveats ↓</a>
 </sub></p>
 
@@ -79,7 +79,7 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
   <tr>
     <td valign="top"><h4>👥 Triple riding</h4>One-owner rider ↔ bike assignment, so a pedestrian next to a bike is never counted.<br><br><sub>✅ working</sub></td>
     <td valign="top"><h4>🅿️ Illegal parking</h4>Dwell time in no-parking zones that survives missed frames and tracker ID switches.<br><br><sub>✅ working</sub></td>
-    <td valign="top"><h4>⛑️ No helmet</h4>Head crops of each rider → custom-trained classifier → per-rider sequential test.<br><br><sub>🔨 in progress (Days 6–7)</sub></td>
+    <td valign="top"><h4>⛑️ No helmet</h4>Head crop of each rider on a motorcycle → custom-trained classifier (96.5% held-out) → per-rider sequential test.<br><br><sub>✅ working · real-video check pending</sub></td>
   </tr>
 </table>
 
@@ -122,13 +122,13 @@ A wrong plate is worse than no plate.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 65 tests, no model needed
+pytest -q                                    # 89 tests, no model needed
 ```
 
 | Command | What it does |
 |---|---|
 | `roadwarden calibrate --source v.mp4 --scene s.yaml` | Draws your stop line, lanes and a metric grid on the first frame, and reports reprojection error |
-| `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` |
+| `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` (helmet check uses `weights/helmet_cls.pt`) |
 | `roadwarden simulate --n 10 --sigma 5` | Scores the rules on simulated traffic with ground truth |
 | `roadwarden label` | Opens the **offline labelling tool**: play a clip, press 1–7, click the vehicle, save YAML |
 | `roadwarden check-labels data/clips/` | Validates label files before they reach the benchmark |
@@ -182,6 +182,33 @@ Held-out seed · 300 episodes per setting · full sweep in [`sim_benchmark.md`](
 > ⚠️ **Read this honestly:** the simulator and the rules were written by the same person, so near-perfect simulated
 > scores are expected. They show the *decision logic* survives noise. They say nothing about the detector or
 > real-world accuracy. That is what the Day 12 real-video benchmark is for.
+
+### Helmet check: a trained model plus a sequential test
+
+**The model.** A 3.2 MB YOLO26n-cls classifier fine-tuned on head crops from
+[EdgeVision](https://data.mendeley.com/datasets/j82bnw7gsr/1) (2,392 photos of Indian motorcycle traffic, CC BY 4.0).
+To keep the test honest, augmented copies **and near-identical burst shots** were grouped by photo, so no photo
+appears in both training and test. Crops are randomly off-centred to match how the live system estimates heads.
+
+| Held-out test: 399 head crops from 195 unseen photos | Result |
+|---|---|
+| Accuracy (95% CI, photo-level bootstrap) | **96.5%** (94.5–98.2%) |
+| Recall: no helmet / helmet | 97.4% / 94.8% |
+| Calibration error (ECE) | 0.030: its confidence can be trusted as evidence weight |
+| Heads under 24 px | 75% (8 crops): the weak spot, and why tiny heads give no evidence |
+
+All 14 errors were inspected: 2 broken dataset labels, 5 overlapping heads, 4 tiny or blurred heads, 3 real
+mistakes ([error analysis](docs/results/helmet_errors.md)). They still count as errors in the 96.5%.
+
+**The decision.** Only people *riding a motorcycle* are judged, and evidence builds per rider. The benchmark below
+uses a simulated classifier whose mistakes stick to a rider (a dark cap looks like a helmet in every frame), to find
+how accurate the model must be:
+
+<p align="center"><img src="docs/assets/helmet_benchmark.png" alt="No-helmet decision F1 and false alarms vs classifier accuracy" width="90%"></p>
+
+At 90% per-frame accuracy: **F1 0.984 with 3 false alarms**, vs. 0.674 and 155 for a naive per-frame rule, which
+also flags pedestrians and cyclists. The trained model's 96.5% clears that bar. Real-video accuracy is still to be
+measured on labelled clips ([report](docs/results/helmet_benchmark.md)).
 
 ### Speed with honest error bars
 
@@ -247,12 +274,13 @@ roadwarden/
 ├── sprt.py           Sequential Probability Ratio Test
 ├── signal.py         Signal state from ROI / auto-detected light / schedule
 ├── association.py    Rider ↔ two-wheeler ownership
+├── helmet.py         Head crop + helmet classifier wrapper · helmet_data.py: leakage-safe dataset builder
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
 ├── annotations.py    Ground-truth label format (YAML per clip) + validator
 ├── tools/label_tool.html   Offline labelling tool
 ├── sim.py            Traffic simulator with ground truth
 ├── pipeline.py · video.py · overlay.py · config.py · geometry.py · cli.py
-└── rules/            red_light · wrong_way · triple_riding · parking · overspeed · baseline (naive, for ablation)
+└── rules/            red_light · wrong_way · triple_riding · parking · overspeed · no_helmet · baseline (naive, for ablation)
 configs/              Scene, runtime and tuned ByteTrack configs
 docs/                 Recording guide, label templates, benchmark results
 scripts/              Reproducible benchmarks and figures
@@ -262,14 +290,15 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-5%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-6%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
 - [x] **Day 3:** Overspeed: homography → km/h with 95% CI, Monte Carlo calibration error, metric-grid check
 - [x] **Days 4–5 (tools):** [Recording guide](docs/RECORDING_GUIDE.md) · [label format](docs/templates/annotation_example.yaml) · offline labelling tool · label checker
 - [ ] **Days 4–5 (field work):** Record and label 40+ clips of Indian junctions (day / night / rain)
-- [ ] **Days 6–7:** Helmet classifier + plate detector, plate OCR with abstain
+- [x] **Days 6–7 (helmet):** Helmet classifier: **96.5%** on held-out photos, per-rider sequential test, simulated benchmark
+- [ ] **Days 6–7 (plates):** Plate detector, plate OCR with abstain
 - [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups
 - [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)
 - [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
@@ -304,6 +333,8 @@ for the dataset is recorded with permission and anonymised.
   Distributing or serving RoadWarden together with them brings in AGPL terms. The rules never import Ultralytics,
   and a permissively licensed detector backend is planned for Day 16.
 - **Day 1 tracking clip:** Intel IoT DevKit [sample-videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0, modified.
-- **Training datasets** will be listed with their licences in `DATA_SOURCES.md`. Research-only data is never redistributed.
+- **Helmet training data:** EdgeVision Dataset, Gajjar et al. (2026), Mendeley Data, [doi:10.17632/j82bnw7gsr.1](https://doi.org/10.17632/j82bnw7gsr.1), CC BY 4.0, cropped and resized.
+- **`weights/helmet_cls.pt`** is fine-tuned from Ultralytics weights, so it is AGPL-3.0 ([model card](weights/README.md)).
+- Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.
 
 <p align="center"><sub>Built by <a href="https://github.com/sa-wasay125">@sa-wasay125</a> · ⭐ Star the repo to follow the 19-day build</sub></p>

@@ -3,7 +3,7 @@ imgsz: 960
 conf: 0.25
 tracker: configs/bytetrack_rw.yaml
 device: cpu
-helmet_model: null
+helmet_model: weights/helmet_cls.pt   # head-crop classifier (scripts/train_helmet.py); null disables
 plate_model: null
 ocr_backend: easyocr
 plate_region: IN
