@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="../../actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="YOLO" src="https://img.shields.io/badge/YOLO-yolo26n-111F68">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
