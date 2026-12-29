@@ -34,7 +34,7 @@ output could stand up to review.
 ## In scope
 
 ### 1. Detection & tracking
-- YOLO (yolo11n / yolo26n) vehicle + person detection, ByteTrack multi-object tracking
+- D-FINE vehicle + person detection (Apache-2.0), ByteTrack-style multi-object tracking
 - Kalman-smoothed trajectories on the vehicle's ground contact point
 - Class stabilisation (majority class over track life, fixes car↔truck flips)
 - Zoomed second-pass crops only for small two-wheelers / riders

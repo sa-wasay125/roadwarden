@@ -14,6 +14,7 @@ from typing import Protocol, Sequence
 
 import numpy as np
 
+from .onnx_models import OnnxClassifier, is_onnx
 from .tracks import Detection
 
 CLASSES = ("helmet", "no_helmet")
@@ -49,15 +50,20 @@ class HelmetModel(Protocol):
 
 
 class HelmetClassifier:
-    """Ultralytics classification model trained by scripts/train_helmet.py."""
+    """Classifier trained by scripts/train_helmet_onnx.py (`.onnx`), or an Ultralytics one (`.pt`)."""
 
-    def __init__(self, weights: str, imgsz: int = 128, min_head_px: float = 16.0, device: str = "cpu"):
-        from .accel import yolo
+    def __init__(self, weights: str, imgsz: int = 128, min_head_px: float = 16.0, device: str = "cpu",
+                 backend: str = "auto"):
+        self.imgsz, self.min_head_px = imgsz, min_head_px
+        if is_onnx(weights):
+            net = OnnxClassifier(weights, backend)
+            self.probs = net
+        else:
+            from .accel import yolo
 
-        self.model = yolo(weights, task="classify")
-        self.imgsz, self.min_head_px, self.device = imgsz, min_head_px, device
-        names = self.model.names
-        self.idx_no = next(i for i, n in names.items() if n == "no_helmet")
+            net = yolo(weights, task="classify")
+            self.probs = lambda crops: [r.probs.data for r in net.predict(crops, imgsz=imgsz, device=device, verbose=False)]
+        self.idx_no = next(i for i, n in net.names.items() if n == "no_helmet")
 
     def __call__(self, frame, riders):
         out: list[float | None] = [None] * len(riders)
@@ -71,7 +77,6 @@ class HelmetClassifier:
             crops.append(crop(frame, hb, self.imgsz))
             where.append(i)
         if crops:
-            res = self.model.predict(crops, imgsz=self.imgsz, device=self.device, verbose=False)
-            for i, r in zip(where, res):
-                out[i] = float(r.probs.data[self.idx_no])
+            for i, p in zip(where, self.probs(crops)):
+                out[i] = float(p[self.idx_no])
         return out

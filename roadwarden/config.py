@@ -96,12 +96,12 @@ class Scene:
 
 @dataclass
 class RuntimeCfg:
-    model: str = "yolo11n.pt"  # any Ultralytics detector; yolo26n.pt also works
-    imgsz: int = 960
+    model: str = "weights/dfine_s.onnx"  # .onnx (D-FINE, Apache-2.0) or any Ultralytics .pt (AGPL-3.0)
+    imgsz: int = 960  # for .pt models; an .onnx file knows its own size
     conf: float = 0.25
-    tracker: str = "bytetrack.yaml"
+    tracker: str | None = None  # ByteTrack settings (YAML); None = the paper's defaults
     device: str = "cpu"
-    backend: str = "auto"  # auto | openvino | pytorch; auto = OpenVINO on CPU when installed
+    backend: str = "auto"  # auto | openvino | onnxruntime (.onnx) | pytorch (.pt); auto = OpenVINO when installed
     helmet_model: str | None = None  # custom 2-class model: helmet / no_helmet
     plate_model: str | None = None  # custom 1-class licence-plate detector
     ocr_backend: str = "easyocr"  # easyocr | none

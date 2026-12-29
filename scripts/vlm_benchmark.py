@@ -23,8 +23,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from roadwarden.accel import resolve, yolo  # noqa: E402
 from roadwarden.association import assign_riders  # noqa: E402
+from roadwarden.detector import finder  # noqa: E402
+from roadwarden.onnx_models import OnnxClassifier  # noqa: E402
 from roadwarden.second_opinion import QUESTIONS, LocalVLM, bike_region, cut, head_region  # noqa: E402
 from roadwarden.tracks import Detection  # noqa: E402
 
@@ -38,7 +39,7 @@ def overlap(a, g):
 
 
 def triple(split, vlm):
-    m = yolo(resolve(str(ROOT / "weights/yolo26n.pt"), "auto", "cpu", 960), "detect")
+    find = finder(str(ROOT / "weights/dfine_s.onnx"), 960)
     out = []
     for r in csv.DictReader(open(ROOT / "scripts/data/edgevision_riders.csv")):
         if r["split"] != split:
@@ -47,9 +48,7 @@ def triple(split, vlm):
         H, W = im.shape[:2]
         x, y, w, h = (float(r[k]) for k in ("cx", "cy", "w", "h"))
         gt = ((x - w / 2) * W, (y - h / 2) * H, (x + w / 2) * W, (y + h / 2) * H)
-        b = m.predict(im, imgsz=960, conf=0.25, verbose=False)[0].boxes
-        dets = [Detection(i, m.names[int(c)], tuple(bx), p) for i, (bx, c, p) in
-                enumerate(zip(b.xyxy.tolist(), b.cls.tolist(), b.conf.tolist())) if m.names[int(c)] in ("person", "motorcycle")]
+        dets = [Detection(i, *d) for i, d in enumerate(find(im, 0.25, {"person", "motorcycle"}))]
         own = assign_riders(dets)
         bikes = [d for d in dets if d.cls == "motorcycle"
                  and overlap(d.box, gt) > 0.6 * (d.box[2] - d.box[0]) * (d.box[3] - d.box[1])]
@@ -72,14 +71,14 @@ def triple(split, vlm):
 def helmets(split, vlm, cap):
     rows = [r for r in csv.DictReader(open(ROOT / "data/helmet_crops/manifest.csv"))
             if r["split"] == {"dev": "val", "test": "test"}[split]]
-    clf = yolo(str(ROOT / "weights/helmet_cls.pt"), "classify")
+    clf = OnnxClassifier(str(ROOT / "weights/helmet_cls.onnx"))
     no = next(i for i, n in clf.names.items() if n == "no_helmet")
     out = []
     for i in range(0, len(rows), 64):
         part = rows[i:i + 64]
-        res = clf.predict([cv2.imread(str(ROOT / "data/helmet_crops" / r["crop"])) for r in part], imgsz=128, verbose=False)
+        res = clf([cv2.imread(str(ROOT / "data/helmet_crops" / r["crop"])) for r in part])
         out += [{"image": r["image"], "group": r["group"], "crop": r["crop"], "truth": r["cls"] == "no_helmet",
-                 "p": float(x.probs.data[no]), "z": None} for r, x in zip(part, res)]
+                 "p": float(x[no]), "z": None} for r, x in zip(part, res)]
     hard = sorted((r for r in out if max(r["p"], 1 - r["p"]) < UNSURE), key=lambda r: abs(r["p"] - 0.5))
     for r in hard[:cap]:
         k = int(Path(r["crop"]).stem.split("_")[-1])

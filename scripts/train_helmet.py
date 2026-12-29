@@ -1,4 +1,6 @@
-"""Train and evaluate the helmet / no_helmet head-crop classifier.
+"""Evaluate the helmet / no_helmet head-crop classifier, or train the older Ultralytics version of it.
+
+The default model comes from scripts/train_helmet_onnx.py (Apache-2.0 base).
 
     python scripts/train_helmet.py --data data/helmet_crops                 # train + evaluate
     python scripts/train_helmet.py --data data/helmet_crops --eval weights/helmet_cls.pt
@@ -7,7 +9,7 @@ Evaluation is on the held-out test split (grouped by original photo, see roadwar
 accuracy, balanced accuracy, per-class precision/recall, calibration (ECE), and accuracy by head size,
 because small, distant heads are where helmet checks fail. Target from the simulated benchmark:
 >= 90% per-frame accuracy (docs/results/helmet_benchmark.md).
-Writes weights/helmet_cls.pt and docs/results/helmet_model.{md,json}.
+Training writes weights/helmet_cls.pt; evaluation writes docs/results/helmet_model.{md,json}.
 Note: Ultralytics and its pretrained weights are AGPL-3.0.
 """
 from __future__ import annotations
@@ -55,9 +57,18 @@ def ece(p_no, y_no, bins=10):
 
 
 def evaluate(a, weights: Path) -> dict:
-    from ultralytics import YOLO
+    if str(weights).endswith(".onnx"):
+        import cv2
 
-    model = YOLO(str(weights), task="classify")
+        from roadwarden.onnx_models import OnnxClassifier
+
+        model = OnnxClassifier(str(weights))
+        probs = lambda paths: model([cv2.imread(p) for p in paths])  # noqa: E731
+    else:
+        from ultralytics import YOLO
+
+        model = YOLO(str(weights), task="classify")
+        probs = lambda paths: [r.probs.data for r in model.predict(paths, imgsz=a.imgsz, device=a.device, verbose=False)]  # noqa: E731
     idx_no = next(i for i, n in model.names.items() if n == "no_helmet")
     rows = [r for r in csv.DictReader((Path(a.data) / "manifest.csv").open()) if r["split"] == "test"]
     if not rows:
@@ -65,8 +76,7 @@ def evaluate(a, weights: Path) -> dict:
     p_no = []
     for i in range(0, len(rows), 256):
         batch = [str(Path(a.data) / r["crop"]) for r in rows[i:i + 256]]
-        for r in model.predict(batch, imgsz=a.imgsz, device=a.device, verbose=False):
-            p_no.append(float(r.probs.data[idx_no]))
+        p_no += [float(p[idx_no]) for p in probs(batch)]
     p_no = np.array(p_no)
     y_no = np.array([r["cls"] == "no_helmet" for r in rows])
     pred = p_no >= 0.5
@@ -122,7 +132,7 @@ def write_report(m: dict, data: Path):
     if srcs:
         L += ["", "## Training data\n", "| Source | Licence |", "|---|---|"]
         L += [f"| {s['name']} | {s.get('license', 'unknown')} |" for s in srcs]
-    L += ["", "Reproduce: `python scripts/train_helmet.py --data <crops>`. Public datasets are photos, "
+    L += ["", "Reproduce: `python scripts/train_helmet_onnx.py --data <crops>`. Public datasets are photos, "
           "not RoadWarden's camera angle: real-footage accuracy is measured separately on labelled clips."]
     out = ROOT / "docs" / "results"
     (out / "helmet_model.md").write_text("\n".join(L) + "\n")

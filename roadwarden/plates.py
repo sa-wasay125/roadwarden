@@ -209,17 +209,17 @@ class PlateOCR:
 
 
 class PlateDetector:
-    """One-class YOLO plate detector, run on a vehicle crop; returns plate boxes in frame coordinates."""
+    """One-class plate detector, run on a vehicle crop; returns plate boxes in frame coordinates."""
 
     def __init__(self, weights: str, imgsz: int = 640, conf: float = 0.35, device: str = "cpu",
                  backend: str = "pytorch"):
         import threading
 
-        from .accel import resolve, yolo
+        from .detector import finder
 
-        self.model = yolo(resolve(weights, backend, device, imgsz), task="detect")
+        self.find = finder(weights, imgsz, device, backend)
         self.lock = threading.Lock()  # shared by the frame loop and the evidence worker
-        self.imgsz, self.conf, self.device = imgsz, conf, device
+        self.conf = conf
 
     def __call__(self, frame: np.ndarray, boxes=None) -> list[tuple[tuple[float, float, float, float], float]]:
         import cv2
@@ -234,9 +234,8 @@ class PlateDetector:
             if sub.ndim == 3:  # trained on grayscale photos: show it grayscale video too
                 sub = cv2.cvtColor(cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
             with self.lock:
-                r = self.model.predict(sub, imgsz=self.imgsz, conf=self.conf, device=self.device, verbose=False)[0]
-            for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
-                out.append(((b[0] + x1, b[1] + y1, b[2] + x1, b[3] + y1), float(c)))
+                found = self.find(sub, self.conf, {"plate"})
+            out += [((b[0] + x1, b[1] + y1, b[2] + x1, b[3] + y1), float(c)) for _, b, c in found]
         return out
 
 
@@ -245,7 +244,9 @@ class PlateReader:
 
     Every `every` frames each vehicle track whose box is at least `min_box_h` px tall is a
     candidate; the `budget` largest (nearest) are read: plate detector on the vehicle crop, the most
-    confident plate is OCR'd, and the read goes to that track's PlateVoter."""
+    confident plate is OCR'd, and the read goes to that track's PlateVoter.
+
+    With `ocr=None` nothing is read, but the detector still serves to blur plates in the evidence."""
 
     VEHICLES = {"car", "motorcycle", "bus", "truck"}
 
@@ -260,7 +261,7 @@ class PlateReader:
         self.voters.clear()
 
     def update(self, idx: int, frame, tracks) -> None:
-        if idx % self.every:
+        if self.ocr is None or idx % self.every:
             return
         cands = [tr for tr in tracks if tr.stable_cls in self.VEHICLES and tr.box[3] - tr.box[1] >= self.min_box_h]
         cands.sort(key=lambda tr: -(tr.box[3] - tr.box[1]))
@@ -281,6 +282,8 @@ class PlateReader:
 
     def verdict(self, track_id: int) -> PlateVerdict:
         v = self.voters.get(track_id)
+        if self.ocr is None:
+            return PlateVerdict(None, "unread", 0, 0, 0.0, "plate reading is off")
         return v.verdict() if v else PlateVerdict(None, "unread", 0, 0, 0.0, "plate never in view")
 
 

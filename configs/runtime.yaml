@@ -1,11 +1,11 @@
-model: weights/yolo26n.pt
-imgsz: 960
+model: weights/dfine_s.onnx           # D-FINE-S, Apache-2.0; an Ultralytics .pt also works (AGPL-3.0)
+imgsz: 960              # only for .pt models
 conf: 0.25
 tracker: configs/bytetrack_rw.yaml
 device: cpu
-backend: auto           # auto | openvino | pytorch (auto: OpenVINO on CPU when installed)
-helmet_model: weights/helmet_cls.pt   # head-crop classifier (scripts/train_helmet.py); null disables
-plate_model: weights/plate_det.pt     # plate detector (scripts/train_plates.py); null disables
+backend: auto           # auto | openvino | onnxruntime | pytorch (.pt only); auto: OpenVINO when installed
+helmet_model: weights/helmet_cls.onnx # head-crop classifier (scripts/train_helmet_onnx.py); null disables
+plate_model: weights/plate_det.onnx   # plate detector (scripts/train_plates_onnx.py); null disables
 ocr_backend: easyocr
 plate_region: IN
 sprt_alpha: 0.01

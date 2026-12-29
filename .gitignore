@@ -5,10 +5,11 @@ __pycache__/
 runs/
 /data/
 weights/*.pt
-!weights/helmet_cls.pt
-!weights/plate_det.pt
 runs_*.log
 *.onnx
+!weights/dfine_s.onnx
+!weights/helmet_cls.onnx
+!weights/plate_det.onnx
 *.zip
 *.bundle
 /*.pt

@@ -8,7 +8,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
-BACKENDS = ("auto", "openvino", "pytorch")
+BACKENDS = ("auto", "openvino", "pytorch")  # for .pt files; .onnx files: onnx_models.py
 
 
 def no_telemetry() -> None:

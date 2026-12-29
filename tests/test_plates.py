@@ -85,3 +85,13 @@ def test_plate_reader_reads_largest_vehicles_and_attaches_per_track():
     assert len(calls) == 4 and all(c[0] < 200 for c in calls)  # only the biggest vehicle, track 2
     assert reader.verdict(2).plate == "MH12AB1234"
     assert reader.verdict(1).status == "unread" and reader.verdict(4).reason == "plate never in view"
+
+
+def test_without_ocr_plates_are_still_found_for_blurring_but_never_read():
+    from roadwarden.plates import PlateReader
+
+    calls = []
+    r = PlateReader(lambda *a: calls.append(a) or [], None)
+    r.update(0, None, [object()])
+    v = r.verdict(1)
+    assert calls == [] and r.detector is not None and v.plate is None and v.reason == "plate reading is off"

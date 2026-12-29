@@ -1,0 +1,31 @@
+# ROADWARDEN_API_KEY=$(openssl rand -hex 24) docker compose up --build
+#   API:          http://127.0.0.1:8000/docs
+#   Control room: http://127.0.0.1:8501   (no login, so both ports are open to this computer only)
+x-common: &common
+  build: .
+  image: roadwarden:latest
+  volumes: [runs:/data/runs]
+  read_only: true
+  tmpfs: [/tmp:size=4g]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *common
+    environment:
+      ROADWARDEN_API_KEY: ${ROADWARDEN_API_KEY:?set a key of at least 16 characters}
+      ROADWARDEN_LEDGER_KEY: ${ROADWARDEN_LEDGER_KEY:-}
+    ports: ["127.0.0.1:8000:8000"]
+  review:
+    <<: *common
+    command: ["roadwarden", "review", "--host", "0.0.0.0", "--no-browser", "--runs", "/data/runs"]
+    environment:
+      ROADWARDEN_LEDGER_KEY: ${ROADWARDEN_LEDGER_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+    ports: ["127.0.0.1:8501:8501"]
+
+volumes:
+  runs:

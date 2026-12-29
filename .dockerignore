@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!README.md
+!LICENSE
+!roadwarden/**
+!configs/**
+!weights/dfine_s.onnx
+!weights/helmet_cls.onnx
+!weights/plate_det.onnx
+!weights/README.md
+**/__pycache__

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 
@@ -77,14 +78,19 @@ def _models(cfg):
 
         if not Path(cfg.helmet_model).exists():
             raise SystemExit(f"helmet model not found: {cfg.helmet_model}")
-        helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device)
+        helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device, backend=cfg.backend)
     plates = None
-    if cfg.plate_model and Path(cfg.plate_model).exists() and cfg.ocr_backend == "easyocr":
+    if cfg.plate_model and Path(cfg.plate_model).exists():
         from .plates import PlateDetector, PlateOCR, PlateReader
 
-        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), PlateOCR())
+        ocr = None
+        if cfg.ocr_backend == "easyocr" and importlib.util.find_spec("easyocr"):
+            ocr = PlateOCR()
+        else:
+            print('plate reading off: plates are only blurred (to read them: pip install "roadwarden[ocr]", ocr_backend: easyocr)')
+        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), ocr)
     elif cfg.plate_model:
-        print(f"plate reading off (model {cfg.plate_model!r} missing or ocr_backend={cfg.ocr_backend!r})")
+        print(f"plate reading and plate blurring off: model not found: {cfg.plate_model}")
     return helmet, plates
 
 
@@ -171,21 +177,32 @@ def cmd_label(a):
 
 
 def cmd_review(a):
-    """Open the control room (Streamlit) on this computer only."""
-    import importlib.util
+    """Open the control room (Streamlit), by default on this computer only."""
     import sys
     from pathlib import Path
 
     if importlib.util.find_spec("streamlit") is None:
         raise SystemExit('the control room needs: pip install "roadwarden[ui]"')
     app = Path(__file__).resolve().parent / "app.py"
-    # cases hold people's plates: local connections only, and no usage statistics
-    sys.argv = ["streamlit", "run", str(app), "--server.address", "127.0.0.1", "--server.port", str(a.port),
+    # cases hold people's plates: local connections only unless asked otherwise, and no usage statistics
+    if a.host not in ("127.0.0.1", "localhost"):
+        print(f"WARNING: the control room has no login, and {a.host} lets other computers open it")
+    sys.argv = ["streamlit", "run", str(app), "--server.address", a.host, "--server.port", str(a.port),
+                "--browser.serverAddress", "localhost",  # otherwise Streamlit asks a website for this computer's public IP
                 "--browser.gatherUsageStats", "false", "--client.toolbarMode", "minimal",
                 "--server.headless", str(a.no_browser).lower(), "--", "--runs", str(Path(a.runs).resolve())]
     from streamlit.web.cli import main as streamlit_main  # same process, so stopping one stops both
 
     streamlit_main()
+
+
+def cmd_serve(a):
+    """Start the web API."""
+    if any(importlib.util.find_spec(m) is None for m in ("fastapi", "uvicorn", "python_multipart")):
+        raise SystemExit('the web API needs: pip install "roadwarden[api]"')
+    from .api import serve
+
+    serve(a.runs, _cfg(a), a.host, a.port, a.max_upload_mb)
 
 
 def cmd_verify(a):
@@ -267,9 +284,19 @@ def main(argv=None):
 
     rv = sub.add_parser("review", help="open the control room: review cases, analytics, audit")
     rv.add_argument("--runs", default="runs", help="folder searched for run outputs")
+    rv.add_argument("--host", default="127.0.0.1", help="only change this inside a container")
     rv.add_argument("--port", type=int, default=8501)
     rv.add_argument("--no-browser", action="store_true")
     rv.set_defaults(fn=cmd_review)
+
+    sv = sub.add_parser("serve", help="start the web API: send videos, read cases")
+    sv.add_argument("--runs", default="runs")
+    sv.add_argument("--config", default="configs/runtime.yaml")
+    sv.add_argument("--host", default="127.0.0.1", help="0.0.0.0 accepts other computers; put HTTPS in front of it")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--max-upload-mb", type=int, default=2048)
+    sv.add_argument("--second-opinion", action="store_true")
+    sv.set_defaults(fn=cmd_serve)
 
     vf = sub.add_parser("verify", help="prove a run's evidence and ledger were not altered")
     vf.add_argument("dir", help="run output folder containing ledger.jsonl")

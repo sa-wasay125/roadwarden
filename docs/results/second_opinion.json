@@ -1,58 +1,58 @@
 {
  "triple": {
   "Rider counter alone": {
-   "found": 6,
+   "found": 7,
    "of": 20,
    "false_alarms": 9,
    "of_legal": 50
   },
   "VLM alone": {
-   "found": 14,
+   "found": 16,
    "of": 20,
-   "false_alarms": 8,
+   "false_alarms": 10,
    "of_legal": 50
   },
   "Counter + second opinion": {
-   "found": 14,
+   "found": 16,
    "of": 20,
-   "false_alarms": 13,
+   "false_alarms": 14,
    "of_legal": 50
   }
  },
  "recall_gain_ci": [
-  0.2,
-  0.6
+  0.25,
+  0.65
  ],
  "small": {
   "z120": {
-   "found": 13,
+   "found": 15,
    "of": 20,
-   "false_alarms": 1,
+   "false_alarms": 5,
    "of_legal": 50
   },
   "z80": {
-   "found": 9,
+   "found": 10,
    "of": 20,
-   "false_alarms": 3,
+   "false_alarms": 2,
    "of_legal": 50
   }
  },
  "helmet": {
   "crops": 399,
-  "asked": 35,
-  "classifier": 0.9649122807017544,
-  "with_vlm": 0.9699248120300752,
-  "asked_classifier": 0.7142857142857143,
-  "asked_vlm": 0.7714285714285715,
+  "asked": 60,
+  "classifier": 0.9624060150375939,
+  "with_vlm": 0.9548872180451128,
+  "asked_classifier": 0.8166666666666667,
+  "asked_vlm": 0.7666666666666667,
   "diff_ci": [
-   -0.011821031225841147,
-   0.0229036918451416
+   -0.02955698130197574,
+   0.015464916486853659
   ]
  },
- "auc_triple": 0.937984496124031,
- "s_per_question": 2.611053935648722,
- "no_bike_found": 12,
- "missed_undetected": 5,
+ "auc_triple": 0.9433106575963719,
+ "s_per_question": 3.452093698969289,
+ "no_bike_found": 3,
+ "missed_undetected": 2,
  "counter_right_vlm_disagrees": 0,
- "counter_wrong_vlm_disagrees": 5
+ "counter_wrong_vlm_disagrees": 4
 }

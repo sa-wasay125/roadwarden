@@ -59,7 +59,7 @@ def main():
     for n in ("draw_scene", "draw_tracks", "draw_violations", "draw_hud"):
         setattr(pipeline, n, timed("overlay", getattr(pipeline, n)))
     pipeline.H264Writer.write = timed("video encode", pipeline.H264Writer.write)
-    helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device) if cfg.helmet_model else None
+    helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device, backend=cfg.backend) if cfg.helmet_model else None
     plates = None
     if cfg.plate_model:
         from roadwarden.plates import PlateDetector, PlateOCR, PlateReader

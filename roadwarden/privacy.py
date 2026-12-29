@@ -57,15 +57,12 @@ class PersonSweep:
 
     def __init__(self, weights: str, conf: float = 0.08, imgsz: int = 1280, device: str = "cpu",
                  backend: str = "pytorch"):
-        from .accel import resolve, yolo
+        from .detector import finder
 
-        self.model = yolo(resolve(weights, backend, device, imgsz), task="detect")
-        self.conf, self.imgsz, self.device = conf, imgsz, device
+        self.find, self.conf = finder(weights, imgsz, device, backend), conf
 
     def __call__(self, frame) -> list:
-        r = self.model.predict(frame, classes=[0], conf=self.conf, imgsz=self.imgsz, device=self.device,
-                               verbose=False)[0]
-        return [tuple(b) for b in r.boxes.xyxy.tolist()]
+        return [b for _, b, _ in self.find(frame, self.conf, {"person"})]
 
 
 def merge_people(tracked, swept, iou_same: float = 0.5):

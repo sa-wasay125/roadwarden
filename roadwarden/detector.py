@@ -1,11 +1,13 @@
-"""YOLO + ByteTrack wrapper that returns plain `Detection` objects.
+"""Detector + ByteTrack wrapper that returns plain `Detection` objects.
 
-Keeping the rest of the system independent of Ultralytics means rules, tests
-and the simulator can run without a model, and the detector can be swapped
-(ONNX/OpenVINO export, a different model family) without touching rule code.
+Rules, tests and the simulator run without a model. Two kinds of model work:
+  * `.onnx` (default): D-FINE, Apache-2.0, through OpenVINO or ONNX Runtime
+  * `.pt`: any Ultralytics detector (AGPL-3.0, optional extra)
 """
 from __future__ import annotations
 
+from .bytetrack import ByteTrack
+from .onnx_models import OnnxDetector, is_onnx
 from .tracks import Detection
 
 # COCO ids we care about
@@ -19,60 +21,56 @@ class GroupTracker:
     ByteTrack ignores classes: a motorcycle that is missed for a few frames can hand its ID to its own rider,
     whose box overlaps it. Two trackers make that impossible. IDs: vehicles even, people odd."""
 
-    NAMES = ["person", "bicycle", "car", "motorcycle", "bus", "truck"]
+    def __init__(self, cfg: str | None = None, split: bool = True):
+        import yaml
 
-    def __init__(self, cfg: str, split: bool = True):
-        from ultralytics.trackers.byte_tracker import BYTETracker
-        from ultralytics.utils import YAML, IterableSimpleNamespace
-        from ultralytics.utils.checks import check_yaml
-
-        self.args = IterableSimpleNamespace(**YAML.load(check_yaml(cfg)))
-        self.split, self._make = split, BYTETracker
+        self.args = {}
+        if cfg:
+            with open(cfg) as f:
+                self.args = yaml.safe_load(f)
+        self.split = split
         self.reset()
 
     def reset(self):
-        self.trackers = [self._make(self.args) for _ in range(2 if self.split else 1)]
+        self.trackers = [ByteTrack(**self.args) for _ in range(2 if self.split else 1)]
 
-    def __call__(self, dets: list[tuple[str, tuple, float]], size) -> list[tuple[int, Detection]]:
-        """[(class, box, confidence)], (height, width) -> [(index of the input, tracked Detection)]"""
-        import numpy as np
-        from ultralytics.engine.results import Boxes
-
+    def __call__(self, dets: list[tuple[str, tuple, float]], size=None) -> list[tuple[int, Detection]]:
+        """[(class, box, confidence)] -> [(index of the input, tracked Detection)]"""
         out = []
         for k, trk in enumerate(self.trackers):
             idx = [i for i, d in enumerate(dets) if not self.split or (d[0] == "person") == (k == 1)]
-            rows = [[*dets[i][1], dets[i][2], self.NAMES.index(dets[i][0])] for i in idx]
-            for r in trk.update(Boxes(np.array(rows, np.float32).reshape(-1, 6), size)):
-                out.append((idx[int(r[7])], Detection(int(r[4]) * 2 + k, self.NAMES[int(r[6])],
-                                                      tuple(float(v) for v in r[:4]), float(r[5]))))
+            for t in trk.update([dets[i][1] for i in idx], [dets[i][2] for i in idx], [dets[i][0] for i in idx]):
+                out.append((idx[t.idx], Detection(t.id * 2 + k, t.cls, tuple(float(v) for v in t.box), t.score)))
         return out
+
+
+def finder(model: str, imgsz: int, device: str = "cpu", backend: str = "auto"):
+    """`f(frame, conf, classes) -> [(class, box, confidence)]` for either kind of model."""
+    if is_onnx(model):
+        return OnnxDetector(model, backend)
+    from .accel import resolve, yolo
+
+    net = yolo(resolve(model, backend, device, imgsz), task="detect")
+
+    def f(frame, conf, classes):
+        ids = [i for i, n in net.names.items() if n in classes]
+        b = net.predict(frame, imgsz=imgsz, conf=conf, classes=ids, device=device, verbose=False)[0].boxes
+        return [(net.names[int(c)], tuple(x), p) for x, c, p in zip(b.xyxy.tolist(), b.cls.tolist(), b.conf.tolist())]
+    return f
 
 
 class Detector:
     def __init__(self, model: str, imgsz: int = 960, conf: float = 0.25,
-                 tracker: str = "bytetrack.yaml", device: str = "cpu", backend: str = "pytorch"):
-        from .accel import resolve, yolo
-
-        self.model = yolo(resolve(model, backend, device, imgsz), task="detect")
-        self.imgsz, self.conf, self.device = imgsz, conf, device
+                 tracker: str | None = None, device: str = "cpu", backend: str = "auto"):
+        self.find, self.conf = finder(model, imgsz, device, backend), conf
         self.tracker = GroupTracker(tracker)
-        names = self.model.names
-        # Map the model's own class ids -> our names (works for any COCO-trained model).
-        self.cls_map = {i: n for i, n in names.items() if n in COCO.values()}
+        self.classes = set(COCO.values())
 
     def __call__(self, frame) -> tuple[list[Detection], list[tuple[float, float, float, float]]]:
         """Track one frame. Returns (tracked detections, traffic-light boxes)."""
-        r = self.model.predict(frame, imgsz=self.imgsz, conf=self.conf, classes=list(self.cls_map),
-                               device=self.device, verbose=False)[0]
-        found, lights = [], []
-        b = r.boxes
-        for box, c, p in zip(b.xyxy.cpu().numpy(), b.cls.cpu().numpy().astype(int), b.conf.cpu().numpy()):
-            name, xyxy = self.cls_map[int(c)], tuple(float(v) for v in box)
-            if name == "traffic light":
-                lights.append(xyxy)
-            else:
-                found.append((name, xyxy, float(p)))
-        return [d for _, d in self.tracker(found, frame.shape[:2])], lights
+        dets = self.find(frame, self.conf, self.classes)
+        lights = [b for n, b, _ in dets if n == "traffic light"]
+        return [d for _, d in self.tracker([d for d in dets if d[0] != "traffic light"])], lights
 
     def reset(self):
         """Clear tracker state between videos."""

@@ -130,7 +130,7 @@ Your own clips are the core benchmark. These add training volume for the two mod
 | Dataset | What | Access / licence |
 |---|---|---|
 | [AI City Challenge, Track 5 (2023, 2024)](https://arxiv.org/abs/2404.09432) | Helmet-rule violations, **traffic cameras in India**; 100 train videos; classes for motorbike, driver and passengers with/without helmet | Request via the [dataset form](https://docs.google.com/forms/d/e/1FAIpQLSdOVC33d-R23PCuBdSsmo08e-98HiDLykhIIAzryjzjYoilVQ/viewform); **research only, no commercial use**. Best match for us |
-| [EdgeVision (Mendeley Data)](https://data.mendeley.com/datasets/j82bnw7gsr) | 2,392 images: BikeWithRider / Helmet / NoHelmet, in VOC, YOLO and COCO formats | Licence not stated in search results: check the page |
+| [EdgeVision (Mendeley Data)](https://data.mendeley.com/datasets/j82bnw7gsr) | 2,392 images: BikeWithRider / Helmet / NoHelmet, in VOC, YOLO and COCO formats | CC BY 4.0, used |
 | Roboflow Universe helmet sets, e.g. [helmet and no-helmet rider](https://universe.roboflow.com/avisentv6/helmet-and-no-helmet-rider-detection-ahshg) | Helmet / no-helmet boxes, YOLO export | Several list **CC BY 4.0** or MIT: check each |
 | [Indian Licence Plate Dataset in the wild](https://arxiv.org/abs/2111.06054) | 16,192 images, 21,683 plates with 4-point plate and per-character labels | Code and data on GitHub (`sanchit2843/Indian_LPR`): check licence |
 | [Indian license plate detection (Roboflow)](https://universe.roboflow.com/samarth-verma/indian-license-plate-detection-dph6l) | Plate boxes incl. bike and taxi plates | CC BY 4.0 |
