@@ -14,5 +14,6 @@ preroll_s: 3.0
 postroll_s: 3.0
 privacy_blur: true
 privacy_sweep: true    # extra low-threshold person search on exported evidence frames
+second_opinion: false  # true: a local vision-language model checks candidates after the run (seconds per question)
 output_dir: runs
 frame_stride: 1

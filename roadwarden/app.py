@@ -73,6 +73,13 @@ def facts(case):
     b.metric("Plate", case.plate or "Unread", help=d.get("plate_reason") or None)
     if not case.auto_plate and d.get("plate_reason"):
         st.caption(f"Not read automatically: {d['plate_reason']}")
+    if op := d.get("second_opinion"):
+        said = {"violation": "🔎 The vision model **agrees**", "no violation": "⚠️ The vision model **disagrees**: look closely",
+                "unsure": "🔎 The vision model is **unsure**"}.get(op["verdict"], "The vision model was not asked")
+        if d.get("source") == "second_opinion":
+            st.info("🔎 **Suggested by the vision model.** The rules did not flag this. Check it carefully.")
+        else:
+            st.caption(said)
     bad = case.altered_files()
     if bad:
         st.error("Evidence altered or missing. This case can't be approved.\n\n" + "\n".join(f"- `{b}`" for b in bad))

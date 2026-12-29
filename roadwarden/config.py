@@ -113,6 +113,7 @@ class RuntimeCfg:
     postroll_s: float = 3.0
     privacy_blur: bool = True
     privacy_sweep: bool = True  # re-search exported frames for people at low confidence, so no face is missed
+    second_opinion: bool = False  # ask a local vision-language model about candidates after the run (slow)
     output_dir: str = "runs"
     frame_stride: int = 1  # process every Nth frame (speed/accuracy trade-off)
 

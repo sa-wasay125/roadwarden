@@ -56,7 +56,17 @@ def _cfg(a):
             setattr(cfg, k, getattr(a, k))
     if getattr(a, "stride", None):
         cfg.frame_stride = a.stride
+    if getattr(a, "second_opinion", False):
+        cfg.second_opinion = True
     return cfg
+
+
+def _second_opinion(cfg):
+    if not cfg.second_opinion:
+        return None
+    from .second_opinion import SecondOpinion
+
+    return SecondOpinion()
 
 
 def _models(cfg):
@@ -88,6 +98,7 @@ def cmd_run(a):
     scene = load_scene(a.scene)
     helmet, plates = _models(cfg)
     stats = run(a.source, scene, cfg, a.out, plate_reader=plates, evidence=not a.no_evidence,
+                second_opinion=_second_opinion(cfg),
                 rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet),
                 write_video=not a.no_video, max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
@@ -107,11 +118,13 @@ def cmd_benchmark(a):
 
     def run_clip(video, scene, out):
         if not models:  # load once, and only if some clip needs running
-            models.extend(_models(cfg))
-        helmet, plates = models
+            models.extend([*_models(cfg), _second_opinion(cfg)])
+        helmet, plates, opinion = models
         if plates is not None:
             plates.reset()  # track IDs start again in every clip
-        run(video, scene, cfg, out, plate_reader=plates, evidence=False, write_video=False,
+        if opinion is not None:
+            opinion.reset()
+        run(video, scene, cfg, out, plate_reader=plates, evidence=False, write_video=False, second_opinion=opinion,
             rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet))
 
     print(report(benchmark(a.clips, a.out, cfg, run_clip, a.force)))
@@ -218,6 +231,8 @@ def main(argv=None):
     r.add_argument("--helmet-model", help="helmet classifier weights (enables the no-helmet rule)")
     r.add_argument("--no-evidence", action="store_true", help="skip evidence clips and the ledger")
     r.add_argument("--plate-model", help="plate detector weights (enables plate reading; needs easyocr)")
+    r.add_argument("--second-opinion", action="store_true",
+                   help="ask a local vision-language model about candidates after the run (4 GB download, slow on CPU)")
     r.add_argument("--source", required=True)
     r.add_argument("--scene", required=True)
     r.add_argument("--config", default="configs/runtime.yaml")
@@ -235,6 +250,7 @@ def main(argv=None):
     bm.add_argument("--model")
     bm.add_argument("--helmet-model")
     bm.add_argument("--plate-model")
+    bm.add_argument("--second-opinion", action="store_true", help="include the vision-language model's second opinion")
     bm.add_argument("--force", action="store_true", help="run every clip again, even if nothing changed")
     bm.set_defaults(fn=cmd_benchmark)
 

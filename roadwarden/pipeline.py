@@ -39,6 +39,7 @@ class RunStats:
     seconds: float = 0.0
     unique_tracks: set = field(default_factory=set)
     violations: list = field(default_factory=list)
+    suggested: int = 0  # how many of them came from the second opinion
 
     @property
     def fps(self) -> float:
@@ -47,7 +48,7 @@ class RunStats:
     def as_dict(self) -> dict:
         return {"frames": self.frames, "processing_s": round(self.seconds, 2),
                 "fps": round(self.fps, 2), "unique_tracks": len(self.unique_tracks),
-                "violations": len(self.violations)}
+                "violations": len(self.violations), "suggested_by_second_opinion": self.suggested}
 
 
 class Engine:
@@ -80,7 +81,8 @@ class Engine:
 
 def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
         rules: list | None = None, detector=None, write_video: bool = True,
-        max_frames: int | None = None, plate_reader=None, evidence: bool = True) -> RunStats:
+        max_frames: int | None = None, plate_reader=None, evidence: bool = True,
+        second_opinion=None) -> RunStats:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     vs = VideoSource(source, stride=cfg.frame_stride)
@@ -99,6 +101,7 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
     writer = H264Writer(out / "annotated.mp4", vs.fps / vs.stride, (vs.w, vs.h)) if write_video else None
     stats = RunStats()
     tlog = (out / "tracks.jsonl").open("w")
+    roots: dict[int, int] = {}  # track ID -> first ID of the same vehicle
     flagged: set[int] = set()  # tracks stay highlighted for the rest of the clip
     recorder = None
     if evidence:
@@ -116,6 +119,9 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
             live, sig = ctx.tracks, ctx.signal
             if plate_reader is not None:
                 plate_reader.update(idx, frame, live)
+            if second_opinion is not None:
+                second_opinion.update(ctx)
+                roots.update({tr.id: tr.root for tr in live})
             if recorder is not None:
                 recorder.push(idx, t, frame, dets, live, found)
             for v in found:
@@ -145,19 +151,58 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
         vlog.close()
         if writer:
             writer.close()
+    captures = recorder.close() if recorder is not None else []
+    if second_opinion is not None:
+        unsure: dict[str, set[int]] = {}
+        for r in engine.rules:
+            unsure.setdefault(r.name, set()).update(getattr(r, "borderline", ()))
+        extra = second_opinion.finish(stats.violations, roots, unsure)
+        if extra and recorder is not None:
+            captures += _capture_later(out, source, cfg, extra, plate_reader, sweep, len(stats.violations))
+        stats.violations += extra
+        stats.suggested = len(extra)
+        if plate_reader is None:
+            _write_violations(out, stats.violations)
     if plate_reader is not None:  # plates are decided once all frames of a vehicle are in
         for v in stats.violations:
             pv = plate_reader.verdict(v.details.get("bike_track_id", v.track_id))
             v.details.update(plate=pv.plate, plate_status=pv.status, plate_reads=pv.n_reads,
                              plate_agreement=round(pv.agreement, 3), plate_reason=pv.reason)
-        with (out / "violations.jsonl").open("w") as f:
-            f.writelines(json.dumps(v.to_dict()) + "\n" for v in stats.violations)
+        _write_violations(out, stats.violations)
     if recorder is not None:
-        _ledger(out, source, recorder.close(), cfg)
+        _ledger(out, source, captures, cfg)
     speeds = {tid: s for r in engine.rules for tid, s in getattr(r, "speeds", {}).items()}
     (out / "stats.json").write_text(json.dumps(
         {**stats.as_dict(), "size": [vs.w, vs.h], "rules": [r.name for r in engine.rules], "speeds": speeds}, indent=2))
     return stats
+
+
+def _write_violations(out: Path, violations) -> None:
+    with (out / "violations.jsonl").open("w") as f:
+        f.writelines(json.dumps(v.to_dict()) + "\n" for v in violations)
+
+
+def _capture_later(out: Path, source, cfg: RuntimeCfg, violations, plate_reader, sweep, n0: int) -> list:
+    """Evidence for cases suggested after the run: read the video again, only around those moments."""
+    from .evidence import EvidenceRecorder
+
+    if not Path(str(source)).is_file():
+        print("live source: suggested cases have no evidence clip, so they are only in violations.jsonl")
+        return []
+    vs = VideoSource(source, stride=cfg.frame_stride)
+    rec = EvidenceRecorder(out, vs.fps / vs.stride, cfg.preroll_s, cfg.postroll_s, privacy=cfg.privacy_blur,
+                           plate_detector=plate_reader.detector if plate_reader is not None else None,
+                           person_sweep=sweep)
+    rec.n = n0
+    todo = {}
+    for v in violations:
+        todo.setdefault(v.frame_idx, []).append(v)
+    with (out / "tracks.jsonl").open() as rows:
+        for (idx, t, frame), row in zip(vs, rows):
+            if any(v.t - cfg.preroll_s - 0.5 <= t <= v.t + cfg.postroll_s + 0.5 for v in violations):
+                dets = [Detection(x["id"], x["cls"], tuple(x["box"]), 1.0) for x in json.loads(row)["tracks"]]
+                rec.push(idx, t, frame, dets, [], todo.get(idx, []))
+    return rec.close()
 
 
 def _ledger(out: Path, source, captures, cfg: RuntimeCfg) -> None:

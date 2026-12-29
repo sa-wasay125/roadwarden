@@ -1,0 +1,58 @@
+{
+ "triple": {
+  "Rider counter alone": {
+   "found": 6,
+   "of": 20,
+   "false_alarms": 9,
+   "of_legal": 50
+  },
+  "VLM alone": {
+   "found": 14,
+   "of": 20,
+   "false_alarms": 8,
+   "of_legal": 50
+  },
+  "Counter + second opinion": {
+   "found": 14,
+   "of": 20,
+   "false_alarms": 13,
+   "of_legal": 50
+  }
+ },
+ "recall_gain_ci": [
+  0.2,
+  0.6
+ ],
+ "small": {
+  "z120": {
+   "found": 13,
+   "of": 20,
+   "false_alarms": 1,
+   "of_legal": 50
+  },
+  "z80": {
+   "found": 9,
+   "of": 20,
+   "false_alarms": 3,
+   "of_legal": 50
+  }
+ },
+ "helmet": {
+  "crops": 399,
+  "asked": 35,
+  "classifier": 0.9649122807017544,
+  "with_vlm": 0.9699248120300752,
+  "asked_classifier": 0.7142857142857143,
+  "asked_vlm": 0.7714285714285715,
+  "diff_ci": [
+   -0.011821031225841147,
+   0.0229036918451416
+  ]
+ },
+ "auc_triple": 0.937984496124031,
+ "s_per_question": 2.611053935648722,
+ "no_bike_found": 12,
+ "missed_undetected": 5,
+ "counter_right_vlm_disagrees": 0,
+ "counter_wrong_vlm_disagrees": 5
+}

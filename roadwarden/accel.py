@@ -5,13 +5,21 @@ export is made once, next to the weights, and redone if the weights change."""
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 BACKENDS = ("auto", "openvino", "pytorch")
 
 
+def no_telemetry() -> None:
+    """OpenVINO reports usage to Google Analytics through a separate package. Blocking its import (for this
+    process only) makes OpenVINO use its built-in do-nothing stub. Call before OpenVINO is imported."""
+    sys.modules["openvino_telemetry"] = None
+
+
 def yolo(weights, task: str):
     """Load an Ultralytics model with its usage reporting off: nothing about a run leaves this computer."""
+    no_telemetry()
     from ultralytics import YOLO
     from ultralytics.utils.events import events
 

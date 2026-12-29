@@ -22,6 +22,7 @@ class NoHelmetRule(Rule):
         super().__init__()
         self.classifier = classifier
         self.alpha, self.beta, self.p_hit, self.p_fa = alpha, beta, p_hit, p_fa
+        self.borderline: set[int] = set()  # riders worth a second opinion: some evidence, but not enough
 
     def update(self, ctx) -> list[Violation]:
         out = []
@@ -50,7 +51,10 @@ class NoHelmetRule(Rule):
             st["ps"].append(p)
             s = st["sprt"]
             s.update(p >= 0.5, abs(2 * p - 1) * r.conf ** 0.5)
+            if s.llr >= 0.4 * s.upper or len(st["ps"]) >= 10 and 0.35 < sum(st["ps"]) / len(st["ps"]) < 0.65:
+                self.borderline.add(r.track_id)
             if s.decided == "confirmed":
+                self.borderline.discard(r.track_id)
                 self.fired.add(r.track_id)
                 ps = st["ps"]
                 out.append(Violation("no_helmet", r.track_id, ctx.t, ctx.idx, s.confidence, "person", r.box,

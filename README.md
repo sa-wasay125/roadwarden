@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-145%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-153%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%2013%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%2015%20of%2019-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -94,16 +94,16 @@ flowchart LR
     S[🚦 Signal state] --> E
     K[📐 Scene calibration] --> E
     E -->|per-frame evidence| F[SPRT<br/>decision]
-    F -->|borderline| V[VLM<br/>second opinion]
-    F -->|confident| G[Evidence capture]
-    V --> G
+    F --> G[Evidence capture]
+    C -->|motorcycles, after the run| V[Vision-language model<br/>second opinion]
+    V -->|suggests or comments,<br/>never decides| G
     G --> P[🔤 Plate OCR<br/>vote + abstain]
     G --> L[(🔗 Hash-chained<br/>ledger)]
     L --> R[👤 Human review<br/>control room]
-    classDef planned stroke-dasharray: 5 5
-    class V planned
+    classDef optional stroke-dasharray: 5 5
+    class V optional
 ```
-<p align="center"><sub>The dashed box is planned (Days 14–15). Everything else is built and tested.</sub></p>
+<p align="center"><sub>The dashed box is optional: turn it on with <code>--second-opinion</code>.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
 0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
@@ -125,6 +125,13 @@ On a held-out synthetic benchmark (300 vehicles × 8 frames, real OCR), **3.0% o
 vs. 48.3%** for the usual "most confident frame" approach, while reading more plates correctly
 (60.7% vs 51.7%). Thresholds were tuned on a separate seed
 ([report](docs/results/plate_ocr.md)). Plates here are rendered, so real-camera accuracy comes from the labelled clips.
+
+**A second pair of eyes for triple riding (optional).** Detectors often miss a child or a third person squeezed onto a bike.
+With `--second-opinion`, a small vision-language model (Qwen3-VL-2B) looks at the best pictures of each motorcycle after the
+run. It can **suggest** a case the rules missed or **disagree** with one they found, but it never approves or removes anything. It
+runs on your own computer, so no picture is sent anywhere. On 70 held-out photos it raised triple riding found
+**from 6 to 14 of 20**, while false alarms went from 9 to 13 of 50, so reviewers also have more to reject. For helmets the gain was too small to
+tell from chance, so it is off there ([report](docs/results/second_opinion.md)).
 
 **Evidence that shows tampering.** Each violation gets an H.264 clip (3 s before to 3 s after) and a snapshot. Their
 SHA-256 hashes, the source video's hash and the frame range go into a ledger where every entry is chained to the one
@@ -155,13 +162,14 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 145 tests, no model needed
+pytest -q                                    # 153 tests, no model needed
 ```
 
 | Command | What it does |
 |---|---|
 | `roadwarden calibrate --source v.mp4 --scene s.yaml` | Draws your stop line, lanes and a metric grid on the first frame, and reports reprojection error |
 | `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` (helmet check uses `weights/helmet_cls.pt`), plus `evidence/` and `ledger.jsonl` when a violation is found |
+| `roadwarden run … --second-opinion` | Adds the vision-language model's check: `pip install -e ".[vlm]"`, 4 GB download once, about 3 s per picture on a CPU |
 | `roadwarden review --runs runs` | Opens the **control room** in your browser: review cases, analytics, audit |
 | `python scripts/make_demo_run.py` | Creates simulated cases in `runs/demo`, to try the control room without footage |
 | `roadwarden verify runs/x` | Re-hash the ledger and every evidence file; says exactly what was altered |
@@ -341,6 +349,7 @@ roadwarden/
 ├── association.py    Rider ↔ two-wheeler ownership
 ├── evidence.py       Pre/post-roll clips + snapshots · ledger.py: hash chain + verify · privacy.py: blur
 ├── review.py         Case decisions + summary numbers · app.py: Streamlit control room
+├── second_opinion.py  Local vision-language model: suggests missed cases, comments on found ones
 ├── plates.py         Plate detector, OCR, grammar repair, per-vehicle vote + abstain
 ├── helmet.py         Head crop + helmet classifier wrapper · helmet_data.py: leakage-safe dataset builder
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
@@ -359,7 +368,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-13%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-15%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -372,7 +381,7 @@ tests/                Unit + end-to-end tests
 - [x] **Day 10:** Streamlit control room: review queue, evidence viewer, analytics, audit, CSV export
 - [x] **Days 11–13:** Event-level scorer + `benchmark` command, ablation study, error analysis (false alarms 22 → 2 on a busy simulated junction)
 - [ ] **Days 11–13 (needs clips):** Real-video accuracy on the 40+ recorded clips
-- [ ] **Days 14–15:** VLM second-opinion layer
+- [x] **Days 14–15:** Vision-language second opinion: triple riding found 6 → 14 of 20 on held-out photos
 - [ ] **Day 16:** ONNX · FastAPI · Docker
 - [ ] **Days 17–19:** Open dataset release · blog post · demo video
 
@@ -408,6 +417,8 @@ for the dataset is recorded with permission and anonymised.
 - **Plate training data:** IURS Indian Number Plate Dataset (NPDS), Talaviya et al., Mendeley Data, [doi:10.17632/sxrnr7hwtk.1](https://doi.org/10.17632/sxrnr7hwtk.1), CC BY 4.0, re-split and converted.
 - **OCR:** [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0.
 - **Control room (optional):** [Streamlit](https://github.com/streamlit/streamlit), Apache-2.0.
+- **Second opinion (optional):** [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) and [Transformers](https://github.com/huggingface/transformers), both Apache-2.0. The model is downloaded, not included here.
+- **Triple-riding test labels** (`scripts/data/edgevision_riders.csv`): derived from the EdgeVision boxes, checked and corrected by eye, CC BY 4.0.
 - **CPU engine (optional):** [OpenVINO](https://github.com/openvinotoolkit/openvino), Apache-2.0.
 - **`weights/helmet_cls.pt`** and **`weights/plate_det.pt`** are fine-tuned from Ultralytics weights, so they are AGPL-3.0 ([model cards](weights/README.md)).
 - Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.

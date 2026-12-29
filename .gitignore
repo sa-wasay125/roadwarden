@@ -3,7 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 runs/
-data/
+/data/
 weights/*.pt
 !weights/helmet_cls.pt
 !weights/plate_det.pt

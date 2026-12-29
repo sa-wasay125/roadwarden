@@ -49,6 +49,11 @@ class Case:
         return "pending" if last == "reopened" else last
 
     @property
+    def suggested(self) -> bool:
+        """True if only the vision model raised this case; the rules did not."""
+        return self.rec.get("details", {}).get("source") == "second_opinion"
+
+    @property
     def version(self) -> int:
         return len(self.history)
 
