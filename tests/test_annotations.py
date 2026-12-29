@@ -21,7 +21,7 @@ def test_shipped_example_is_valid():
     ({"events": [{"type": "redlight", "t": 1}]}, "type 'redlight'"),
     ({"events": [{"type": "red_light", "t": 999}]}, "after the end"),
     ({"events": [{"type": "red_light", "t": 5, "where": [1.4, 0.2]}]}, "fractions"),
-    ({"events": [{"type": "red_light", "t": 5, "plate": "HELLO"}]}, "doesn't look like"),
+    ({"events": [{"type": "red_light", "t": 5, "plate": "HELLO"}]}, "doesn't match"),
     ({"events": [{"type": "red_light", "t": 5, "window": [6, 9]}]}, "outside its window"),
     ({"events": [{"type": "speed_reference", "t": 5}]}, "speed_gps_kmh"),
     ({"events": [{"type": "no_helmet", "t": 5, "vehicle": "car"}]}, "motorcycle"),

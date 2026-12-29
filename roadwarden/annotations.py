@@ -86,8 +86,12 @@ def validate(d: dict) -> list[str]:
         if e.get("vehicle") is not None and e["vehicle"] not in VEHICLES:
             errs.append(f"{p}: vehicle '{e['vehicle']}' is not one of {sorted(VEHICLES)}")
         plate = e.get("plate")
-        if plate is not None and not PLATE_RE.match(str(plate).replace(" ", "").upper()):
-            errs.append(f"{p}: plate '{plate}' doesn't look like an Indian plate; omit it if unsure")
+        if plate is not None:
+            from .plates import plate_problem
+
+            why = plate_problem(str(plate))
+            if why:
+                errs.append(f"{p}: plate '{plate}' {why}; omit it if unsure")
         win = e.get("window")
         if win is not None:
             if not (isinstance(win, list) and len(win) == 2 and all(_num(x) for x in win) and win[0] <= win[1]):

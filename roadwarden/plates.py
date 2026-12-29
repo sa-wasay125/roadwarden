@@ -273,3 +273,24 @@ class PlateReader:
     def verdict(self, track_id: int) -> PlateVerdict:
         v = self.voters.get(track_id)
         return v.verdict() if v else PlateVerdict(None, "unread", 0, 0, 0.0, "plate never in view")
+
+
+def plate_problem(plate: str) -> str | None:
+    """Why a hand-typed plate is not a valid Indian registration, or None if it is.
+
+    Stricter than OCR repair: nothing is swapped, so a label is exactly what was typed. Used to
+    validate ground-truth labels (roadwarden/annotations.py and the labelling tool)."""
+    p = clean(plate)
+    if not PLATE_RE.match(p):
+        return "doesn't match LL·DD·LLL·DDDD or the BH series"
+    if p[2:4] == "BH" and p[:2].isdigit():
+        return "BH-series letters skip I and O" if set(p[8:]) & SERIES_BANNED else None
+    if p[:2] not in STATE_CODES:
+        return f"'{p[:2]}' is not an Indian state/UT code"
+    district = re.match(r"[A-Z]{2}(\d{1,2})", p).group(1)
+    if int(district) == 0:
+        return "district number can't be 0"
+    series = re.match(r"[A-Z]{2}\d{1,2}([A-Z]*)", p).group(1)
+    if set(series) & SERIES_BANNED:
+        return "series letters skip I and O (did you mean 1 or 0?)"
+    return None

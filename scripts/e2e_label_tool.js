@@ -27,6 +27,11 @@ const fs = require('fs');
   await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
   await p.waitForTimeout(200);
   await p.mouse.click(r.x + r.width * 0.45, r.y + r.height * 0.6);
+  // plate grammar in the browser matches roadwarden.plates.plate_problem
+  const verdicts = await p.evaluate(() => ['TS09EA1234', '22BH1234AB', 'XX12AB1234', 'MH12OB1234', 'MH00AB1234']
+    .map((x) => plateProblem(x) === null));
+  console.log('plate checks (valid?):', verdicts.join(' '));
+  if (verdicts.join() !== 'true,true,false,false,false') throw new Error('plate grammar mismatch');
   // edit selected event: add a plate
   await p.fill('#e_plate', 'ts 09 ea 1234'); await p.press('#e_plate', 'Enter');
   // event 3: speed reference without GPS speed -> should show a problem

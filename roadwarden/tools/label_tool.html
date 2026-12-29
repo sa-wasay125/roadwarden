@@ -146,6 +146,18 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
 const EVENT_TYPES = ["red_light", "wrong_way", "triple_riding", "no_helmet", "illegal_parking", "overspeed", "speed_reference"];
 const VEHICLES = ["car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw"];
 const PLATE_RE = /^([A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2})$/;
+const STATE_CODES = new Set("AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TG TN TR TS UA UK UP WB".split(" "));
+// mirrors roadwarden.plates.plate_problem: why a typed plate is not a valid Indian registration
+function plateProblem(plate) {
+  const p = String(plate).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!PLATE_RE.test(p)) return "doesn't match LL·DD·LLL·DDDD or the BH series";
+  if (/^\d{2}BH/.test(p)) return /[IO]/.test(p.slice(8)) ? "BH-series letters skip I and O" : null;
+  if (!STATE_CODES.has(p.slice(0, 2))) return `'${p.slice(0, 2)}' is not an Indian state/UT code`;
+  const [, district, series] = p.match(/^[A-Z]{2}(\d{1,2})([A-Z]*)/);
+  if (+district === 0) return "district number can't be 0";
+  if (/[IO]/.test(series)) return "series letters skip I and O (did you mean 1 or 0?)";
+  return null;
+}
 const CONDITIONS = {time_of_day: ["day", "dusk", "night"], weather: ["clear", "overcast", "rain"], crowd: ["low", "medium", "high"]};
 
 const NAMES = {red_light: "Red light", wrong_way: "Wrong way", triple_riding: "Triple riding", no_helmet: "No helmet", illegal_parking: "Illegal parking", overspeed: "Overspeed", speed_reference: "Speed reference"};
@@ -365,7 +377,7 @@ function validate(d) {
     else if (num(dur) && dur > 0 && e.t > dur) errs.push(`${p}: after the end of the clip`);
     if (e.where != null && !(Array.isArray(e.where) && e.where.length === 2 && e.where.every((x) => num(x) && x >= 0 && x <= 1))) errs.push(`${p}: where must be [x, y] between 0 and 1`);
     if (e.vehicle != null && !VEHICLES.includes(e.vehicle)) errs.push(`${p}: unknown vehicle '${e.vehicle}'`);
-    if (e.plate != null && !PLATE_RE.test(String(e.plate).replace(/\s+/g, "").toUpperCase())) errs.push(`${p}: plate '${e.plate}' doesn't look like an Indian plate; leave it empty if unsure`);
+    if (e.plate != null) { const why = plateProblem(e.plate); if (why) errs.push(`${p}: plate '${e.plate}' ${why}; leave it empty if unsure`); }
     if (e.type === "speed_reference" && !num(e.speed_gps_kmh)) errs.push(`${p}: speed reference needs the GPS speed`);
     if ((e.type === "no_helmet" || e.type === "triple_riding") && ![undefined, null, "motorcycle", "bicycle"].includes(e.vehicle)) errs.push(`${p}: ${NAMES[e.type]} should be on a motorcycle`);
   });
