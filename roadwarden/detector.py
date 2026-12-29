@@ -15,10 +15,12 @@ VEHICLES = {"car", "motorcycle", "bus", "truck", "bicycle"}
 
 class Detector:
     def __init__(self, model: str, imgsz: int = 960, conf: float = 0.25,
-                 tracker: str = "bytetrack.yaml", device: str = "cpu"):
+                 tracker: str = "bytetrack.yaml", device: str = "cpu", backend: str = "pytorch"):
         from ultralytics import YOLO
 
-        self.model = YOLO(model)
+        from .accel import resolve
+
+        self.model = YOLO(resolve(model, backend, device, imgsz), task="detect")
         self.imgsz, self.conf, self.tracker, self.device = imgsz, conf, tracker, device
         names = self.model.names
         # Map the model's own class ids -> our names (works for any COCO-trained model).

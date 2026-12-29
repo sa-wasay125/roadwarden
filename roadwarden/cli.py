@@ -41,7 +41,7 @@ def cmd_track(a):
         cfg.model = a.model
     if a.stride:
         cfg.frame_stride = a.stride
-    stats = run(a.source, load_scene(a.scene), cfg, a.out, write_video=not a.no_video,
+    stats = run(a.source, load_scene(a.scene), cfg, a.out, evidence=False, write_video=not a.no_video,
                 max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
 
@@ -75,10 +75,10 @@ def cmd_run(a):
     if cfg.plate_model and Path(cfg.plate_model).exists() and cfg.ocr_backend == "easyocr":
         from .plates import PlateDetector, PlateOCR, PlateReader
 
-        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device), PlateOCR())
+        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), PlateOCR())
     elif cfg.plate_model:
         print(f"plate reading off (model {cfg.plate_model!r} missing or ocr_backend={cfg.ocr_backend!r})")
-    stats = run(a.source, scene, cfg, a.out, plate_reader=plates,
+    stats = run(a.source, scene, cfg, a.out, plate_reader=plates, evidence=not a.no_evidence,
                 rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet),
                 write_video=not a.no_video, max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
@@ -125,6 +125,24 @@ def cmd_label(a):
         webbrowser.open(page.as_uri())
 
 
+def cmd_verify(a):
+    """Re-hash the ledger chain and every evidence file; exit 1 if anything was altered."""
+    from .ledger import KEY_ENV, verify
+
+    rep = verify(a.dir)
+    if rep.get("missing"):
+        print(f"No ledger in {a.dir}: runs write one only when a violation is recorded.")
+    elif rep["ok"]:
+        print(f"OK: {rep['entries']} entries, chain intact, every evidence file matches"
+              + (" (HMAC signatures checked)" if rep["signed"] else f" (unsigned: set {KEY_ENV} to sign)"))
+        print(f"head hash: {rep['head']}")
+    else:
+        print(f"TAMPERED or incomplete: {len(rep['problems'])} problem(s) in {rep['entries']} entries")
+        for p in rep["problems"]:
+            print("  -", p)
+    raise SystemExit(0 if rep["ok"] else 1)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="roadwarden")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -148,6 +166,7 @@ def main(argv=None):
 
     r = sub.add_parser("run", help="detect, track and flag violations")
     r.add_argument("--helmet-model", help="helmet classifier weights (enables the no-helmet rule)")
+    r.add_argument("--no-evidence", action="store_true", help="skip evidence clips and the ledger")
     r.add_argument("--plate-model", help="plate detector weights (enables plate reading; needs easyocr)")
     r.add_argument("--source", required=True)
     r.add_argument("--scene", required=True)
@@ -169,6 +188,10 @@ def main(argv=None):
     k = sub.add_parser("check-labels", help="validate clip label files (YAML)")
     k.add_argument("path", help="folder with <clip>.yaml label files")
     k.set_defaults(fn=cmd_check_labels)
+
+    vf = sub.add_parser("verify", help="prove a run's evidence and ledger were not altered")
+    vf.add_argument("dir", help="run output folder containing ledger.jsonl")
+    vf.set_defaults(fn=cmd_verify)
 
     lb = sub.add_parser("label", help="open the offline video labelling tool in your browser")
     lb.add_argument("--no-browser", action="store_true", help="just print the page's location")

@@ -12,3 +12,4 @@ runs_*.log
 *.zip
 *.bundle
 /*.pt
+weights/*_openvino_model/

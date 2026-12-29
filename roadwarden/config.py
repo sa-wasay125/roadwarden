@@ -101,6 +101,7 @@ class RuntimeCfg:
     conf: float = 0.25
     tracker: str = "bytetrack.yaml"
     device: str = "cpu"
+    backend: str = "auto"  # auto | openvino | pytorch; auto = OpenVINO on CPU when installed
     helmet_model: str | None = None  # custom 2-class model: helmet / no_helmet
     plate_model: str | None = None  # custom 1-class licence-plate detector
     ocr_backend: str = "easyocr"  # easyocr | none
@@ -111,6 +112,7 @@ class RuntimeCfg:
     preroll_s: float = 3.0
     postroll_s: float = 3.0
     privacy_blur: bool = True
+    privacy_sweep: bool = True  # re-search exported frames for people at low confidence, so no face is missed
     output_dir: str = "runs"
     frame_stride: int = 1  # process every Nth frame (speed/accuracy trade-off)
 

@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-98%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-113%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%207%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%209%20of%2019-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -65,7 +65,7 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
 |---|---|---|
 | **False alarms** from jittery boxes, pedestrians counted as riders | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged | ✅ built |
 | **Unproven accuracy**: F1 on a few dozen images | Held-out simulated benchmarks with a baseline ablation now; **event-level benchmark on real video** with per-violation 95% confidence intervals and false alarms per camera-hour | ✅ simulated<br>🔨 real video: Day 12 |
-| **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command proves nothing was altered | 🔨 Days 8–9 |
+| **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command shows whether anything was altered | ✅ built |
 | **Guessed plates** | Plate detector + OCR + Indian plate grammar, voted across frames; abstains as unread when frames disagree: **3% wrong plates vs 48%** for best-frame OCR | ✅ built |
 
 ## 🚦 Six violations
@@ -101,9 +101,9 @@ flowchart LR
     G --> L[(🔗 Hash-chained<br/>ledger)]
     L --> R[👤 Human review<br/>control room]
     classDef planned stroke-dasharray: 5 5
-    class V,L,R,G planned
+    class V,R planned
 ```
-<p align="center"><sub>Dashed boxes are planned (Days 8–15). Everything else is built and tested.</sub></p>
+<p align="center"><sub>Dashed boxes are planned (Days 10–15). Everything else is built and tested.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
 0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
@@ -126,19 +126,32 @@ vs. 48.3%** for the usual "most confident frame" approach, while reading more pl
 (60.7% vs 51.7%). Thresholds were tuned on a separate seed
 ([report](docs/results/plate_ocr.md)). Plates here are rendered, so real-camera accuracy comes from the labelled clips.
 
+**Evidence that shows tampering.** Each violation gets an H.264 clip (3 s before to 3 s after) and a snapshot. Their
+SHA-256 hashes, the source video's hash and the frame range go into a ledger where every entry is chained to the one
+before. `roadwarden verify <run>` names any entry or file that was edited, deleted or reordered. A chain on its own can be
+rebuilt by someone who rewrites *all* of it, so set `ROADWARDEN_LEDGER_KEY` to sign entries (HMAC), or keep a copy of the
+head hash elsewhere.
+
+**Privacy by default.** Saved evidence has heads and other vehicles' plates pixelated. Only the offending vehicle's plate,
+and the bare head in a no-helmet case, stay visible. Exported frames get a second, more sensitive person search, because a
+missed face is a leak. No detector finds everyone, so review clips before sharing them. `annotated.mp4` is a debug
+view and is **not** blurred: turn it off with `--no-video`.
+
 ## ⚡ Quick start
 
 ```bash
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 98 tests, no model needed
+pytest -q                                    # 113 tests, no model needed
 ```
 
 | Command | What it does |
 |---|---|
 | `roadwarden calibrate --source v.mp4 --scene s.yaml` | Draws your stop line, lanes and a metric grid on the first frame, and reports reprojection error |
-| `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` (helmet check uses `weights/helmet_cls.pt`) |
+| `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` (helmet check uses `weights/helmet_cls.pt`), plus `evidence/` and `ledger.jsonl` when a violation is found |
+| `roadwarden verify runs/x` | Re-hash the ledger and every evidence file; says exactly what was altered |
+| `pip install -e ".[fast]"` | OpenVINO engine, used automatically: **23 → 39 fps** on a 4-core CPU ([details](docs/results/cpu_speed.md)) |
 | `roadwarden simulate --n 10 --sigma 5` | Scores the rules on simulated traffic with ground truth |
 | `roadwarden label` | Opens the **offline labelling tool**: play a clip, press 1–7, click the vehicle, save YAML |
 | `roadwarden check-labels data/clips/` | Validates label files before they reach the benchmark |
@@ -284,6 +297,7 @@ roadwarden/
 ├── sprt.py           Sequential Probability Ratio Test
 ├── signal.py         Signal state from ROI / auto-detected light / schedule
 ├── association.py    Rider ↔ two-wheeler ownership
+├── evidence.py       Pre/post-roll clips + snapshots · ledger.py: hash chain + verify · privacy.py: blur
 ├── plates.py         Plate detector, OCR, grammar repair, per-vehicle vote + abstain
 ├── helmet.py         Head crop + helmet classifier wrapper · helmet_data.py: leakage-safe dataset builder
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
@@ -301,7 +315,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-7%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-9%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -310,11 +324,11 @@ tests/                Unit + end-to-end tests
 - [ ] **Days 4–5 (field work):** Record and label 40+ clips of Indian junctions (day / night / rain)
 - [x] **Days 6–7 (helmet):** Helmet classifier: **96.5%** on held-out photos, per-rider sequential test, simulated benchmark
 - [x] **Days 6–7 (plates):** Plate detector (mAP@0.5 0.960), OCR with grammar repair, per-vehicle vote that abstains: 3% wrong plates vs 48%
-- [ ] **Days 8–9:** Evidence clips, hash-chained ledger, privacy blur, CPU speed-ups
+- [x] **Days 8–9:** Evidence clips, hash-chained ledger + `verify`, privacy blur, CPU speed-up (23 → 39 fps)
 - [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)
 - [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
 - [ ] **Days 14–15:** VLM second-opinion layer
-- [ ] **Day 16:** ONNX / OpenVINO · FastAPI · Docker
+- [ ] **Day 16:** ONNX · FastAPI · Docker
 - [ ] **Days 17–19:** Open dataset release · blog post · demo video
 
 ## 🧰 Built with
@@ -334,7 +348,7 @@ tests/                Unit + end-to-end tests
 ## ⚖️ Responsible use
 
 RoadWarden is a research and portfolio project. It does **not** issue fines or connect to government systems.
-Every flagged event needs **human verification**, bystander faces and plates are blurred in exports, and footage
+Every flagged event needs **human verification**, detected bystander faces and plates are blurred in evidence clips, and footage
 for the dataset is recorded with permission and anonymised.
 
 ## 📄 Licences and credits
@@ -347,6 +361,7 @@ for the dataset is recorded with permission and anonymised.
 - **Helmet training data:** EdgeVision Dataset, Gajjar et al. (2026), Mendeley Data, [doi:10.17632/j82bnw7gsr.1](https://doi.org/10.17632/j82bnw7gsr.1), CC BY 4.0, cropped and resized.
 - **Plate training data:** IURS Indian Number Plate Dataset (NPDS), Talaviya et al., Mendeley Data, [doi:10.17632/sxrnr7hwtk.1](https://doi.org/10.17632/sxrnr7hwtk.1), CC BY 4.0, re-split and converted.
 - **OCR:** [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0.
+- **CPU engine (optional):** [OpenVINO](https://github.com/openvinotoolkit/openvino), Apache-2.0.
 - **`weights/helmet_cls.pt`** and **`weights/plate_det.pt`** are fine-tuned from Ultralytics weights, so they are AGPL-3.0 ([model cards](weights/README.md)).
 - Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.
 

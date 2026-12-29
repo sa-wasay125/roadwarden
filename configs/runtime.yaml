@@ -3,6 +3,7 @@ imgsz: 960
 conf: 0.25
 tracker: configs/bytetrack_rw.yaml
 device: cpu
+backend: auto           # auto | openvino | pytorch (auto: OpenVINO on CPU when installed)
 helmet_model: weights/helmet_cls.pt   # head-crop classifier (scripts/train_helmet.py); null disables
 plate_model: weights/plate_det.pt     # plate detector (scripts/train_plates.py); null disables
 ocr_backend: easyocr
@@ -12,5 +13,6 @@ sprt_beta: 0.05
 preroll_s: 3.0
 postroll_s: 3.0
 privacy_blur: true
+privacy_sweep: true    # extra low-threshold person search on exported evidence frames
 output_dir: runs
 frame_stride: 1

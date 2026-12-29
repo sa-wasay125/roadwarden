@@ -211,10 +211,16 @@ class PlateOCR:
 class PlateDetector:
     """One-class YOLO plate detector, run on a vehicle crop; returns plate boxes in frame coordinates."""
 
-    def __init__(self, weights: str, imgsz: int = 640, conf: float = 0.35, device: str = "cpu"):
+    def __init__(self, weights: str, imgsz: int = 640, conf: float = 0.35, device: str = "cpu",
+                 backend: str = "pytorch"):
+        import threading
+
         from ultralytics import YOLO
 
-        self.model = YOLO(weights, task="detect")
+        from .accel import resolve
+
+        self.model = YOLO(resolve(weights, backend, device, imgsz), task="detect")
+        self.lock = threading.Lock()  # shared by the frame loop and the evidence worker
         self.imgsz, self.conf, self.device = imgsz, conf, device
 
     def __call__(self, frame: np.ndarray, boxes=None) -> list[tuple[tuple[float, float, float, float], float]]:
@@ -229,7 +235,8 @@ class PlateDetector:
                 continue
             if sub.ndim == 3:  # trained on grayscale photos: show it grayscale video too
                 sub = cv2.cvtColor(cv2.cvtColor(sub, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
-            r = self.model.predict(sub, imgsz=self.imgsz, conf=self.conf, device=self.device, verbose=False)[0]
+            with self.lock:
+                r = self.model.predict(sub, imgsz=self.imgsz, conf=self.conf, device=self.device, verbose=False)[0]
             for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
                 out.append(((b[0] + x1, b[1] + y1, b[2] + x1, b[3] + y1), float(c)))
         return out

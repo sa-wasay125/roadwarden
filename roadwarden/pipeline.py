@@ -75,21 +75,34 @@ class Engine:
 
 def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
         rules: list | None = None, detector=None, write_video: bool = True,
-        max_frames: int | None = None, plate_reader=None) -> RunStats:
+        max_frames: int | None = None, plate_reader=None, evidence: bool = True) -> RunStats:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     vs = VideoSource(source, stride=cfg.frame_stride)
     sc = scene.to_pixels(vs.w, vs.h)
+    sweep = None
     if detector is None:
         from .detector import Detector
 
-        detector = Detector(cfg.model, cfg.imgsz, cfg.conf, cfg.tracker, cfg.device)
+        detector = Detector(cfg.model, cfg.imgsz, cfg.conf, cfg.tracker, cfg.device, cfg.backend)
+        if evidence and cfg.privacy_blur and cfg.privacy_sweep:
+            from .privacy import PersonSweep
+
+            sweep = PersonSweep(cfg.model, device=cfg.device, backend=cfg.backend)
     engine = Engine(sc, rules, (vs.w, vs.h))
     vlog = (out / "violations.jsonl").open("w")
     writer = H264Writer(out / "annotated.mp4", vs.fps / vs.stride, (vs.w, vs.h)) if write_video else None
     stats = RunStats()
     tlog = (out / "tracks.jsonl").open("w")
     flagged: set[int] = set()  # tracks stay highlighted for the rest of the clip
+    recorder = None
+    if evidence:
+        from .evidence import EvidenceRecorder
+
+        recorder = EvidenceRecorder(out, vs.fps / vs.stride, cfg.preroll_s, cfg.postroll_s,
+                                    privacy=cfg.privacy_blur,
+                                    plate_detector=plate_reader.detector if plate_reader is not None else None,
+                                    person_sweep=sweep)
     t0 = time.perf_counter()
     try:
         for idx, t, frame in vs:
@@ -98,6 +111,8 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
             live, sig = ctx.tracks, ctx.signal
             if plate_reader is not None:
                 plate_reader.update(idx, frame, live)
+            if recorder is not None:
+                recorder.push(idx, t, frame, dets, live, found)
             for v in found:
                 stats.violations.append(v)
                 vlog.write(json.dumps(v.to_dict()) + "\n")
@@ -117,6 +132,8 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
                 writer.write(vis)
             if max_frames and stats.frames >= max_frames:
                 break
+    except KeyboardInterrupt:  # the normal way to stop a live camera: still finish evidence and ledger
+        print("stopped: finishing evidence and ledger")
     finally:
         stats.seconds = time.perf_counter() - t0
         tlog.close()
@@ -130,5 +147,28 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
                              plate_agreement=round(pv.agreement, 3), plate_reason=pv.reason)
         with (out / "violations.jsonl").open("w") as f:
             f.writelines(json.dumps(v.to_dict()) + "\n" for v in stats.violations)
+    if recorder is not None:
+        _ledger(out, source, recorder.close(), cfg)
     (out / "stats.json").write_text(json.dumps(stats.as_dict(), indent=2))
     return stats
+
+
+def _ledger(out: Path, source, captures, cfg: RuntimeCfg) -> None:
+    """One hash-chained ledger entry per violation, with its evidence files and the source video."""
+    from .ledger import Ledger, sha256_file
+
+    if not captures:
+        return
+    src = Path(str(source))
+    src_info = {"name": src.name}
+    if src.is_file():
+        src_info["sha256"] = sha256_file(src)
+    ledger = Ledger(out)
+    for c in captures:
+        rec = c.violation.to_dict()
+        rec["source"] = dict(src_info, frames=list(c.frame_range))
+        rec["privacy"] = {"faces_blurred": bool(cfg.privacy_blur),
+                          "plates_blurred": bool(cfg.privacy_blur and c.plates_blurred),
+                          "kept_visible": ["offending vehicle plate"] +
+                          (["offending rider head"] if c.violation.type == "no_helmet" else [])}
+        ledger.append(rec, c.files)
