@@ -125,6 +125,24 @@ def cmd_label(a):
         webbrowser.open(page.as_uri())
 
 
+def cmd_review(a):
+    """Open the control room (Streamlit) on this computer only."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    if importlib.util.find_spec("streamlit") is None:
+        raise SystemExit('the control room needs: pip install "roadwarden[ui]"')
+    app = Path(__file__).resolve().parent / "app.py"
+    # cases hold people's plates: local connections only, and no usage statistics
+    sys.argv = ["streamlit", "run", str(app), "--server.address", "127.0.0.1", "--server.port", str(a.port),
+                "--browser.gatherUsageStats", "false", "--client.toolbarMode", "minimal",
+                "--server.headless", str(a.no_browser).lower(), "--", "--runs", str(Path(a.runs).resolve())]
+    from streamlit.web.cli import main as streamlit_main  # same process, so stopping one stops both
+
+    streamlit_main()
+
+
 def cmd_verify(a):
     """Re-hash the ledger chain and every evidence file; exit 1 if anything was altered."""
     from .ledger import KEY_ENV, verify
@@ -188,6 +206,12 @@ def main(argv=None):
     k = sub.add_parser("check-labels", help="validate clip label files (YAML)")
     k.add_argument("path", help="folder with <clip>.yaml label files")
     k.set_defaults(fn=cmd_check_labels)
+
+    rv = sub.add_parser("review", help="open the control room: review cases, analytics, audit")
+    rv.add_argument("--runs", default="runs", help="folder searched for run outputs")
+    rv.add_argument("--port", type=int, default=8501)
+    rv.add_argument("--no-browser", action="store_true")
+    rv.set_defaults(fn=cmd_review)
 
     vf = sub.add_parser("verify", help="prove a run's evidence and ledger were not altered")
     vf.add_argument("dir", help="run output folder containing ledger.jsonl")

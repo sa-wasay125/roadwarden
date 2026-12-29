@@ -14,6 +14,8 @@ import hashlib
 import hmac
 import json
 import os
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -53,14 +55,47 @@ class Ledger:
         self.root = Path(root)
         self.path = self.root / "ledger.jsonl"
         self.key = _key(key)
-        self.seq, self.head = 0, GENESIS
-        if self.path.exists():  # continue an existing chain
-            for line in self.path.read_text().splitlines():
-                if line.strip():
-                    e = json.loads(line)
-                    self.seq, self.head = e["seq"], e["hash"]
+        self._sync()
 
-    def append(self, record: dict, files: list[str | Path] = ()) -> dict:
+    def _sync(self) -> dict | None:
+        """Read the current end of the chain (another process may have appended). Returns the last entry."""
+        self.seq, self.head, last = 0, GENESIS, None
+        if self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    last = json.loads(line)
+                    self.seq, self.head = last["seq"], last["hash"]
+        return last
+
+    @contextmanager
+    def _lock(self, timeout_s: float = 10.0):
+        """One writer at a time, across processes: two writers would fork the chain."""
+        lock = self.root / "ledger.lock"
+        t0 = time.monotonic()
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except FileExistsError:
+                if time.monotonic() - t0 > timeout_s:
+                    raise TimeoutError(f"{lock} is held; if no RoadWarden process is running, delete it") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            lock.unlink(missing_ok=True)
+
+    def append(self, record: dict, files: list[str | Path] = (), check=None) -> dict:
+        """Add an entry. `check()` runs under the lock, before writing, and may raise to refuse it."""
+        with self._lock():
+            last = self._sync()
+            if last and "hmac" in last and not self.key:
+                raise PermissionError(f"this ledger is signed: set {KEY_ENV} to add to it")
+            if check:
+                check()
+            return self._append(record, files)
+
+    def _append(self, record: dict, files) -> dict:
         hashes = {}
         root = self.root.resolve()
         for f in files:
@@ -70,7 +105,7 @@ class Ledger:
         body = {"seq": self.seq + 1, "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "prev": self.head, "record": record, "files": hashes}
         entry = _seal(body, self.key)
-        with self.path.open("a") as f:
+        with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         self.seq, self.head = entry["seq"], entry["hash"]
         return entry
@@ -86,7 +121,7 @@ def verify(root: str | Path, key: str | bytes | None = None) -> dict:
         return {"ok": False, "entries": 0, "head": None, "problems": [f"no ledger at {path}"], "missing": True,
                 "signed": bool(key)}
     prev, n = GENESIS, 0
-    for ln, line in enumerate(path.read_text().splitlines(), 1):
+    for ln, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         try:

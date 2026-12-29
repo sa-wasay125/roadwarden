@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-113%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-127%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%209%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%2010%20of%2019-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -101,9 +101,9 @@ flowchart LR
     G --> L[(🔗 Hash-chained<br/>ledger)]
     L --> R[👤 Human review<br/>control room]
     classDef planned stroke-dasharray: 5 5
-    class V,R planned
+    class V planned
 ```
-<p align="center"><sub>Dashed boxes are planned (Days 10–15). Everything else is built and tested.</sub></p>
+<p align="center"><sub>The dashed box is planned (Days 14–15). Everything else is built and tested.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
 0.4-confidence box like a 0.95 one. RoadWarden uses **Wald's Sequential Probability Ratio Test**: every frame adds
@@ -137,19 +137,33 @@ and the bare head in a no-helmet case, stay visible. Exported frames get a secon
 missed face is a leak. No detector finds everyone, so review clips before sharing them. `annotated.mp4` is a debug
 view and is **not** blurred: turn it off with `--no-video`.
 
+**A person decides.** The control room (`roadwarden review`) plays each case's clip next to its snapshot, plate and
+confidence. A reviewer approves it, rejects it with a reason, or reopens it.
+
+<p align="center"><img src="docs/assets/control_room.png" alt="Control room: review queue with a red-light case" width="90%"><br>
+<sub>Simulated cases from <code>scripts/make_demo_run.py</code>: drawn vehicles and invented plates, processed by the real rules, evidence and ledger code.</sub></p>
+
+- Every decision is **added to the same hash-chained ledger**, so changes of mind stay on record.
+- Approval is refused if an evidence file was altered, or if the plate is missing or invalid (unless marked "not readable").
+- If two people open the same case, the second one is told it has already been decided.
+- Analytics show how often reviewers agree, with 95% intervals, and the audit page re-checks every hash.
+- It accepts connections from your own computer only. Reviewer names are typed in, **not a login**: add real sign-in before sharing it.
+
 ## ⚡ Quick start
 
 ```bash
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 113 tests, no model needed
+pytest -q                                    # 127 tests, no model needed
 ```
 
 | Command | What it does |
 |---|---|
 | `roadwarden calibrate --source v.mp4 --scene s.yaml` | Draws your stop line, lanes and a metric grid on the first frame, and reports reprojection error |
 | `roadwarden run --source v.mp4 --scene s.yaml --out runs/x` | Detect → track → rules → `annotated.mp4`, `violations.jsonl`, `tracks.jsonl`, `stats.json` (helmet check uses `weights/helmet_cls.pt`), plus `evidence/` and `ledger.jsonl` when a violation is found |
+| `roadwarden review --runs runs` | Opens the **control room** in your browser: review cases, analytics, audit |
+| `python scripts/make_demo_run.py` | Creates simulated cases in `runs/demo`, to try the control room without footage |
 | `roadwarden verify runs/x` | Re-hash the ledger and every evidence file; says exactly what was altered |
 | `pip install -e ".[fast]"` | OpenVINO engine, used automatically: **23 → 39 fps** on a 4-core CPU ([details](docs/results/cpu_speed.md)) |
 | `roadwarden simulate --n 10 --sigma 5` | Scores the rules on simulated traffic with ground truth |
@@ -298,6 +312,7 @@ roadwarden/
 ├── signal.py         Signal state from ROI / auto-detected light / schedule
 ├── association.py    Rider ↔ two-wheeler ownership
 ├── evidence.py       Pre/post-roll clips + snapshots · ledger.py: hash chain + verify · privacy.py: blur
+├── review.py         Case decisions + summary numbers · app.py: Streamlit control room
 ├── plates.py         Plate detector, OCR, grammar repair, per-vehicle vote + abstain
 ├── helmet.py         Head crop + helmet classifier wrapper · helmet_data.py: leakage-safe dataset builder
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
@@ -315,7 +330,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-9%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-10%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -325,7 +340,7 @@ tests/                Unit + end-to-end tests
 - [x] **Days 6–7 (helmet):** Helmet classifier: **96.5%** on held-out photos, per-rider sequential test, simulated benchmark
 - [x] **Days 6–7 (plates):** Plate detector (mAP@0.5 0.960), OCR with grammar repair, per-vehicle vote that abstains: 3% wrong plates vs 48%
 - [x] **Days 8–9:** Evidence clips, hash-chained ledger + `verify`, privacy blur, CPU speed-up (23 → 39 fps)
-- [ ] **Day 10:** Streamlit control room (review queue, evidence, analytics, audit)
+- [x] **Day 10:** Streamlit control room: review queue, evidence viewer, analytics, audit, CSV export
 - [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
 - [ ] **Days 14–15:** VLM second-opinion layer
 - [ ] **Day 16:** ONNX · FastAPI · Docker
@@ -341,6 +356,7 @@ tests/                Unit + end-to-end tests
   <img alt="SciPy" src="https://img.shields.io/badge/SciPy-8CAAE6?logo=scipy&logoColor=white">
   <img alt="Ultralytics" src="https://img.shields.io/badge/Ultralytics%20YOLO-111F68">
   <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-007808?logo=ffmpeg&logoColor=white">
+  <img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white">
   <img alt="pytest" src="https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white">
   <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white">
 </p>
@@ -361,6 +377,7 @@ for the dataset is recorded with permission and anonymised.
 - **Helmet training data:** EdgeVision Dataset, Gajjar et al. (2026), Mendeley Data, [doi:10.17632/j82bnw7gsr.1](https://doi.org/10.17632/j82bnw7gsr.1), CC BY 4.0, cropped and resized.
 - **Plate training data:** IURS Indian Number Plate Dataset (NPDS), Talaviya et al., Mendeley Data, [doi:10.17632/sxrnr7hwtk.1](https://doi.org/10.17632/sxrnr7hwtk.1), CC BY 4.0, re-split and converted.
 - **OCR:** [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0.
+- **Control room (optional):** [Streamlit](https://github.com/streamlit/streamlit), Apache-2.0.
 - **CPU engine (optional):** [OpenVINO](https://github.com/openvinotoolkit/openvino), Apache-2.0.
 - **`weights/helmet_cls.pt`** and **`weights/plate_det.pt`** are fine-tuned from Ultralytics weights, so they are AGPL-3.0 ([model cards](weights/README.md)).
 - Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.
