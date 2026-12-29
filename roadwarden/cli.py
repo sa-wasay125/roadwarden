@@ -46,22 +46,21 @@ def cmd_track(a):
     print(json.dumps(stats.as_dict(), indent=2))
 
 
-def cmd_run(a):
-    """Full pipeline: detect, track, apply every violation rule the scene supports."""
-    from .config import load_runtime, load_scene
-    from .pipeline import run
-    from .rules import default_rules
+def _cfg(a):
+    """Runtime settings with the command line's overrides."""
+    from .config import load_runtime
 
     cfg = load_runtime(a.config)
-    if a.model:
-        cfg.model = a.model
-    if a.stride:
+    for k in ("model", "helmet_model", "plate_model"):
+        if getattr(a, k, None):
+            setattr(cfg, k, getattr(a, k))
+    if getattr(a, "stride", None):
         cfg.frame_stride = a.stride
-    from pathlib import Path
+    return cfg
 
-    if a.helmet_model:
-        cfg.helmet_model = a.helmet_model
-    scene = load_scene(a.scene)
+
+def _models(cfg):
+    """(helmet classifier, plate reader); None for what is switched off or missing."""
     helmet = None
     if cfg.helmet_model:
         from .helmet import HelmetClassifier
@@ -69,8 +68,6 @@ def cmd_run(a):
         if not Path(cfg.helmet_model).exists():
             raise SystemExit(f"helmet model not found: {cfg.helmet_model}")
         helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device)
-    if a.plate_model:
-        cfg.plate_model = a.plate_model
     plates = None
     if cfg.plate_model and Path(cfg.plate_model).exists() and cfg.ocr_backend == "easyocr":
         from .plates import PlateDetector, PlateOCR, PlateReader
@@ -78,12 +75,47 @@ def cmd_run(a):
         plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), PlateOCR())
     elif cfg.plate_model:
         print(f"plate reading off (model {cfg.plate_model!r} missing or ocr_backend={cfg.ocr_backend!r})")
+    return helmet, plates
+
+
+def cmd_run(a):
+    """Full pipeline: detect, track, apply every violation rule the scene supports."""
+    from .config import load_scene
+    from .pipeline import run
+    from .rules import default_rules
+
+    cfg = _cfg(a)
+    scene = load_scene(a.scene)
+    helmet, plates = _models(cfg)
     stats = run(a.source, scene, cfg, a.out, plate_reader=plates, evidence=not a.no_evidence,
                 rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet),
                 write_video=not a.no_video, max_frames=a.max_frames)
     print(json.dumps(stats.as_dict(), indent=2))
     for v in stats.violations:
         print(f"  [{v.t:7.2f}s] {v.type:16s} track #{v.track_id:<4d} {v.cls:10s} conf {v.confidence:.3f}")
+
+
+def cmd_benchmark(a):
+    """Run every labelled clip and score the result against the labels."""
+    from .benchmark import benchmark
+    from .evaluate import report
+    from .pipeline import run
+    from .rules import default_rules
+
+    cfg = _cfg(a)
+    models = []
+
+    def run_clip(video, scene, out):
+        if not models:  # load once, and only if some clip needs running
+            models.extend(_models(cfg))
+        helmet, plates = models
+        if plates is not None:
+            plates.reset()  # track IDs start again in every clip
+        run(video, scene, cfg, out, plate_reader=plates, evidence=False, write_video=False,
+            rules=default_rules(scene, cfg.sprt_alpha, cfg.sprt_beta, helmet_model=helmet))
+
+    print(report(benchmark(a.clips, a.out, cfg, run_clip, a.force)))
+    print(f"saved: {a.out}/report.md and report.json")
 
 
 def cmd_simulate(a):
@@ -195,6 +227,16 @@ def main(argv=None):
     r.add_argument("--max-frames", type=int)
     r.add_argument("--no-video", action="store_true")
     r.set_defaults(fn=cmd_run)
+
+    bm = sub.add_parser("benchmark", help="score the system on your labelled clips")
+    bm.add_argument("clips", help="folder with videos and their <clip>.yaml labels")
+    bm.add_argument("--out", default="runs/benchmark")
+    bm.add_argument("--config", default="configs/runtime.yaml")
+    bm.add_argument("--model")
+    bm.add_argument("--helmet-model")
+    bm.add_argument("--plate-model")
+    bm.add_argument("--force", action="store_true", help="run every clip again, even if nothing changed")
+    bm.set_defaults(fn=cmd_benchmark)
 
     s = sub.add_parser("simulate", help="score the rule engine on simulated traffic")
     s.add_argument("--n", type=int, default=10, help="episodes per scenario type")

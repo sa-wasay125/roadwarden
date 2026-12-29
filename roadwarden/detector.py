@@ -13,42 +13,67 @@ COCO = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truc
 VEHICLES = {"car", "motorcycle", "bus", "truck", "bicycle"}
 
 
+class GroupTracker:
+    """ByteTrack, run separately for people and for vehicles.
+
+    ByteTrack ignores classes: a motorcycle that is missed for a few frames can hand its ID to its own rider,
+    whose box overlaps it. Two trackers make that impossible. IDs: vehicles even, people odd."""
+
+    NAMES = ["person", "bicycle", "car", "motorcycle", "bus", "truck"]
+
+    def __init__(self, cfg: str, split: bool = True):
+        from ultralytics.trackers.byte_tracker import BYTETracker
+        from ultralytics.utils import YAML, IterableSimpleNamespace
+        from ultralytics.utils.checks import check_yaml
+
+        self.args = IterableSimpleNamespace(**YAML.load(check_yaml(cfg)))
+        self.split, self._make = split, BYTETracker
+        self.reset()
+
+    def reset(self):
+        self.trackers = [self._make(self.args) for _ in range(2 if self.split else 1)]
+
+    def __call__(self, dets: list[tuple[str, tuple, float]], size) -> list[tuple[int, Detection]]:
+        """[(class, box, confidence)], (height, width) -> [(index of the input, tracked Detection)]"""
+        import numpy as np
+        from ultralytics.engine.results import Boxes
+
+        out = []
+        for k, trk in enumerate(self.trackers):
+            idx = [i for i, d in enumerate(dets) if not self.split or (d[0] == "person") == (k == 1)]
+            rows = [[*dets[i][1], dets[i][2], self.NAMES.index(dets[i][0])] for i in idx]
+            for r in trk.update(Boxes(np.array(rows, np.float32).reshape(-1, 6), size)):
+                out.append((idx[int(r[7])], Detection(int(r[4]) * 2 + k, self.NAMES[int(r[6])],
+                                                      tuple(float(v) for v in r[:4]), float(r[5]))))
+        return out
+
+
 class Detector:
     def __init__(self, model: str, imgsz: int = 960, conf: float = 0.25,
                  tracker: str = "bytetrack.yaml", device: str = "cpu", backend: str = "pytorch"):
-        from ultralytics import YOLO
+        from .accel import resolve, yolo
 
-        from .accel import resolve
-
-        self.model = YOLO(resolve(model, backend, device, imgsz), task="detect")
-        self.imgsz, self.conf, self.tracker, self.device = imgsz, conf, tracker, device
+        self.model = yolo(resolve(model, backend, device, imgsz), task="detect")
+        self.imgsz, self.conf, self.device = imgsz, conf, device
+        self.tracker = GroupTracker(tracker)
         names = self.model.names
         # Map the model's own class ids -> our names (works for any COCO-trained model).
         self.cls_map = {i: n for i, n in names.items() if n in COCO.values()}
 
     def __call__(self, frame) -> tuple[list[Detection], list[tuple[float, float, float, float]]]:
         """Track one frame. Returns (tracked detections, traffic-light boxes)."""
-        r = self.model.track(frame, persist=True, tracker=self.tracker, imgsz=self.imgsz,
-                             conf=self.conf, classes=list(self.cls_map), device=self.device,
-                             verbose=False)[0]
-        dets: list[Detection] = []
-        lights = []
+        r = self.model.predict(frame, imgsz=self.imgsz, conf=self.conf, classes=list(self.cls_map),
+                               device=self.device, verbose=False)[0]
+        found, lights = [], []
         b = r.boxes
-        if b is None or len(b) == 0:
-            return dets, lights
-        xyxy = b.xyxy.cpu().numpy()
-        cls = b.cls.cpu().numpy().astype(int)
-        conf = b.conf.cpu().numpy()
-        ids = b.id.cpu().numpy().astype(int) if b.id is not None else [None] * len(cls)
-        for box, c, p, tid in zip(xyxy, cls, conf, ids):
-            name = self.cls_map.get(int(c))
+        for box, c, p in zip(b.xyxy.cpu().numpy(), b.cls.cpu().numpy().astype(int), b.conf.cpu().numpy()):
+            name, xyxy = self.cls_map[int(c)], tuple(float(v) for v in box)
             if name == "traffic light":
-                lights.append(tuple(float(v) for v in box))
-            elif name and tid is not None:  # untracked boxes are not usable as evidence
-                dets.append(Detection(int(tid), name, tuple(float(v) for v in box), float(p)))
-        return dets, lights
+                lights.append(xyxy)
+            else:
+                found.append((name, xyxy, float(p)))
+        return [d for _, d in self.tracker(found, frame.shape[:2])], lights
 
     def reset(self):
         """Clear tracker state between videos."""
-        for p in getattr(self.model.predictor, "trackers", []) or []:
-            p.reset()
+        self.tracker.reset()

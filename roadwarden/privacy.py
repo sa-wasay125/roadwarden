@@ -57,11 +57,9 @@ class PersonSweep:
 
     def __init__(self, weights: str, conf: float = 0.08, imgsz: int = 1280, device: str = "cpu",
                  backend: str = "pytorch"):
-        from ultralytics import YOLO
+        from .accel import resolve, yolo
 
-        from .accel import resolve
-
-        self.model = YOLO(resolve(weights, backend, device, imgsz), task="detect")
+        self.model = yolo(resolve(weights, backend, device, imgsz), task="detect")
         self.conf, self.imgsz, self.device = conf, imgsz, device
 
     def __call__(self, frame) -> list:

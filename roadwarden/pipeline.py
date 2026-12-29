@@ -61,6 +61,7 @@ class Engine:
         self.signal = SignalReader(scene.signal)
         self.rules = rules or []
         self.size = size
+        self.flagged: dict[tuple[str, int], int] = {}  # (violation, physical vehicle) -> track that was flagged
 
     def step(self, idx: int, t: float, frame, dets: list[Detection], lights=None):
         live = self.store.update(dets, t)
@@ -69,7 +70,11 @@ class Engine:
                            self.scene, self.H)
         found = []
         for rule in self.rules:
-            found.extend(rule.update(ctx))
+            for v in rule.update(ctx):
+                tr = self.store.tracks.get(v.track_id)
+                # one offence, one case: the same vehicle under a new track ID is not flagged again
+                if self.flagged.setdefault((v.type, tr.root if tr else v.track_id), v.track_id) == v.track_id:
+                    found.append(v)
         return ctx, found
 
 
@@ -120,7 +125,7 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
             stats.frames += 1
             stats.unique_tracks.update(tr.id for tr in live)
             tlog.write(json.dumps({"f": idx, "t": round(t, 3), "signal": sig, "tracks": [
-                {"id": tr.id, "cls": tr.stable_cls, "box": [round(v, 1) for v in tr.box],
+                {"id": tr.id, "root": tr.root, "cls": tr.stable_cls, "box": [round(v, 1) for v in tr.box],
                  "pos": [round(v, 1) for v in tr.pos], "vel": [round(v, 1) for v in tr.vel]}
                 for tr in live]}) + "\n")
             if writer:
@@ -149,7 +154,9 @@ def run(source: str, scene: Scene, cfg: RuntimeCfg, out_dir: str | Path,
             f.writelines(json.dumps(v.to_dict()) + "\n" for v in stats.violations)
     if recorder is not None:
         _ledger(out, source, recorder.close(), cfg)
-    (out / "stats.json").write_text(json.dumps(stats.as_dict(), indent=2))
+    speeds = {tid: s for r in engine.rules for tid, s in getattr(r, "speeds", {}).items()}
+    (out / "stats.json").write_text(json.dumps(
+        {**stats.as_dict(), "size": [vs.w, vs.h], "rules": [r.name for r in engine.rules], "speeds": speeds}, indent=2))
     return stats
 
 

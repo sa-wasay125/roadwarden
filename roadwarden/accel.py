@@ -10,6 +10,15 @@ from pathlib import Path
 BACKENDS = ("auto", "openvino", "pytorch")
 
 
+def yolo(weights, task: str):
+    """Load an Ultralytics model with its usage reporting off: nothing about a run leaves this computer."""
+    from ultralytics import YOLO
+    from ultralytics.utils.events import events
+
+    events.enabled = False
+    return YOLO(weights, task=task)
+
+
 def resolve(weights: str, backend: str = "auto", device: str = "cpu", imgsz: int = 640) -> str:
     """Path to load: the OpenVINO export if wanted and possible, otherwise the original weights."""
     if backend not in BACKENDS:
@@ -24,7 +33,5 @@ def resolve(weights: str, backend: str = "auto", device: str = "cpu", imgsz: int
     out = w.with_name(f"{w.stem}_openvino_model")
     xml = out / f"{w.stem}.xml"
     if not xml.exists() or (w.exists() and xml.stat().st_mtime < w.stat().st_mtime):
-        from ultralytics import YOLO
-
-        out = Path(YOLO(weights).export(format="openvino", imgsz=imgsz, dynamic=True, verbose=False))
+        out = Path(yolo(weights, "detect").export(format="openvino", imgsz=imgsz, dynamic=True, verbose=False))
     return str(out)

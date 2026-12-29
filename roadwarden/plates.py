@@ -215,11 +215,9 @@ class PlateDetector:
                  backend: str = "pytorch"):
         import threading
 
-        from ultralytics import YOLO
+        from .accel import resolve, yolo
 
-        from .accel import resolve
-
-        self.model = YOLO(resolve(weights, backend, device, imgsz), task="detect")
+        self.model = yolo(resolve(weights, backend, device, imgsz), task="detect")
         self.lock = threading.Lock()  # shared by the frame loop and the evidence worker
         self.imgsz, self.conf, self.device = imgsz, conf, device
 
@@ -256,6 +254,10 @@ class PlateReader:
         self.every, self.budget, self.min_box_h = every, budget, min_box_h
         self.voter_kw = voter_kw
         self.voters: dict[int, PlateVoter] = {}
+
+    def reset(self) -> None:
+        """Forget all vehicles (between videos)."""
+        self.voters.clear()
 
     def update(self, idx: int, frame, tracks) -> None:
         if idx % self.every:

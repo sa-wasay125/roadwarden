@@ -92,6 +92,15 @@ Each clip gets a YAML file next to it with the same name, e.g. `jn01_20261230_18
 roadwarden check-labels data/clips/
 ```
 
+Then measure accuracy. The report lands in `runs/benchmark/report.md`:
+
+```bash
+roadwarden benchmark data/clips/
+```
+
+Every label needs its `scene` file (the site's calibration). Five or more clips are needed for confidence intervals.
+Change settings only while looking at some of the clips, and keep the others for the final score.
+
 Key rules:
 - `complete: true` means **every** violation in the clip is labelled. Only complete clips count towards precision
   (otherwise an unlabelled real violation would be scored as a false alarm).

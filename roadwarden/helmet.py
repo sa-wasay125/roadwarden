@@ -52,9 +52,9 @@ class HelmetClassifier:
     """Ultralytics classification model trained by scripts/train_helmet.py."""
 
     def __init__(self, weights: str, imgsz: int = 128, min_head_px: float = 16.0, device: str = "cpu"):
-        from ultralytics import YOLO
+        from .accel import yolo
 
-        self.model = YOLO(weights, task="classify")
+        self.model = yolo(weights, task="classify")
         self.imgsz, self.min_head_px, self.device = imgsz, min_head_px, device
         names = self.model.names
         self.idx_no = next(i for i, n in names.items() if n == "no_helmet")

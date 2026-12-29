@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-127%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-145%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%2010%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-day%2013%20of%2019-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -45,8 +45,8 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h2>1.000</h2><sub><b>decision F1</b><br>naive baseline: 0.627</sub></td>
-    <td align="center" width="25%"><h2>0 / hr</h2><sub><b>false alarms</b><br>naive baseline: 43 / hr</sub></td>
+    <td align="center" width="25%"><h2>0.996</h2><sub><b>decision F1, busy junction</b><br>naive baseline: 0.213</sub></td>
+    <td align="center" width="25%"><h2>2 vs 1,332</h2><sub><b>false alarms in 36 minutes</b><br>RoadWarden vs naive baseline</sub></td>
     <td align="center" width="25%"><h2>1.5 km/h</h2><sub><b>speed error (MAE)</b><br>with a 95% interval</sub></td>
     <td align="center" width="25%"><h2>96.5%</h2><sub><b>helmet classifier</b><br>on held-out photos</sub></td>
   </tr>
@@ -54,7 +54,7 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
 
 <p align="center"><sub>
 First three: held-out simulated benchmarks of the <b>decision logic</b> (rules tuned on different seeds). Helmet: a trained model on real photos it never saw.
-The real-video benchmark (40+ clips, per-violation F1 with 95% CI) comes on Day 12. <a href="#-results-in-depth">Details and caveats ↓</a>
+<b>None of these is real-road accuracy.</b> The tool that measures it (<code>roadwarden benchmark</code>) is ready and waits for labelled clips. <a href="#-results-in-depth">Details and caveats ↓</a>
 </sub></p>
 
 ## 💡 Why RoadWarden
@@ -155,7 +155,7 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[vision,ui,dev]"
-pytest -q                                    # 127 tests, no model needed
+pytest -q                                    # 145 tests, no model needed
 ```
 
 | Command | What it does |
@@ -168,6 +168,8 @@ pytest -q                                    # 127 tests, no model needed
 | `pip install -e ".[fast]"` | OpenVINO engine, used automatically: **23 → 39 fps** on a 4-core CPU ([details](docs/results/cpu_speed.md)) |
 | `roadwarden simulate --n 10 --sigma 5` | Scores the rules on simulated traffic with ground truth |
 | `roadwarden label` | Opens the **offline labelling tool**: play a clip, press 1–7, click the vehicle, save YAML |
+| `roadwarden benchmark data/clips` | Runs all labelled clips and writes the **accuracy report**; unchanged clips are reused |
+| `python scripts/ablation.py` | Reproduces the ablation and error analysis (about 4 minutes) |
 | `roadwarden check-labels data/clips/` | Validates label files before they reach the benchmark |
 
 Put detector weights (e.g. `yolo26n.pt`) in `weights/`.
@@ -218,7 +220,33 @@ Held-out seed · 300 episodes per setting · full sweep in [`sim_benchmark.md`](
 
 > ⚠️ **Read this honestly:** the simulator and the rules were written by the same person, so near-perfect simulated
 > scores are expected. They show the *decision logic* survives noise. They say nothing about the detector or
-> real-world accuracy. That is what the Day 12 real-video benchmark is for.
+> real-world accuracy. That is what the real-video benchmark below is for.
+
+### What each part contributes (ablation)
+
+Single-situation tests are too easy to tell the parts apart, so there is a harder one: a **busy simulated junction** where
+vehicles queue, follow and hide each other, and the **real ByteTrack** hands out the IDs. 36 held-out minutes, 2,246
+vehicles, 238 offences. One part is switched off at a time:
+
+<p align="center"><img src="docs/assets/ablation.png" alt="F1 when one part of RoadWarden is switched off" width="90%"></p>
+
+- **Matters most:** the stop-line margin and depth check, and deciding which bike a person belongs to. Without either, false
+  alarms go from 2 to about 145.
+- **Without Kalman smoothing**, 52 of the 238 offences are missed.
+- **The sequential test** cuts false alarms from 14 (with "3 of 5 frames") to 2.
+- **No measurable effect here:** parking hand-over. The filter restart only helps when the median-motion check is off.
+
+**The error analysis fixed real bugs.** On separate tuning clips it showed that a braking car missed for a moment looked like it
+was *reversing*, that a bike could swap IDs with its own rider, and that a re-numbered vehicle got a second ticket. Fixing
+these took false alarms on the held-out clips from **22 to 2**. In both that remain, a bike was flagged twice after its track ID changed
+([full report](docs/results/ablation.md)).
+
+### Real-video benchmark (ready, waiting for clips)
+
+`roadwarden benchmark data/clips` runs every labelled clip and scores it **per offence**: right type, right moment, right vehicle.
+It reports precision, recall and F1 with 95% intervals (resampling whole clips), false alarms per hour, results by light, weather and
+crowding, plate and GPS-speed accuracy, and a likely cause for **every** error. Clips that aren't fully labelled never count towards
+precision. The scorer was itself checked against simulated traffic with known identities: same counts in 92 of 96 cases.
 
 ### Helmet check: a trained model plus a sequential test
 
@@ -318,7 +346,8 @@ roadwarden/
 ├── speed.py          Speed + 95% CI · Monte Carlo calibration uncertainty · metric grid
 ├── annotations.py    Ground-truth label format (YAML per clip) + validator
 ├── tools/label_tool.html   Offline labelling tool
-├── sim.py            Traffic simulator with ground truth
+├── sim.py            Traffic simulator with ground truth · traffic.py: busy junction, real tracker
+├── evaluate.py       Event-level scoring + error causes · benchmark.py: runs all labelled clips
 ├── pipeline.py · video.py · overlay.py · config.py · geometry.py · cli.py
 └── rules/            red_light · wrong_way · triple_riding · parking · overspeed · no_helmet · baseline (naive, for ablation)
 configs/              Scene, runtime and tuned ByteTrack configs
@@ -330,7 +359,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-10%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-13%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -341,7 +370,8 @@ tests/                Unit + end-to-end tests
 - [x] **Days 6–7 (plates):** Plate detector (mAP@0.5 0.960), OCR with grammar repair, per-vehicle vote that abstains: 3% wrong plates vs 48%
 - [x] **Days 8–9:** Evidence clips, hash-chained ledger + `verify`, privacy blur, CPU speed-up (23 → 39 fps)
 - [x] **Day 10:** Streamlit control room: review queue, evidence viewer, analytics, audit, CSV export
-- [ ] **Days 11–13:** Event-level benchmark, ablations, error analysis
+- [x] **Days 11–13:** Event-level scorer + `benchmark` command, ablation study, error analysis (false alarms 22 → 2 on a busy simulated junction)
+- [ ] **Days 11–13 (needs clips):** Real-video accuracy on the 40+ recorded clips
 - [ ] **Days 14–15:** VLM second-opinion layer
 - [ ] **Day 16:** ONNX · FastAPI · Docker
 - [ ] **Days 17–19:** Open dataset release · blog post · demo video

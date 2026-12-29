@@ -66,6 +66,7 @@ class Track:
     history: deque = field(default_factory=lambda: deque(maxlen=120))  # (t, x, y, box, conf)
     cls_votes: dict = field(default_factory=dict)
     flags: dict = field(default_factory=dict)  # rule-private state
+    root: int = -1  # first ID of this physical object: a re-identified vehicle keeps its original root
 
     @property
     def pos(self) -> tuple[float, float]:
@@ -89,25 +90,82 @@ class Track:
         return self.last_t - self.first_t
 
 
+    def motion(self, window_s: float = 0.8, lag_s: float = 0.2) -> tuple[float, float] | None:
+        """Robust velocity (px/s): median of displacements over short lags, from raw boxes.
+
+        One jump (an ID swap to the next car in a queue, or a box snapping back after a missed detection)
+        touches only the few pairs that straddle it, so it can't look like steady movement. None = too
+        little recent data."""
+        pts = [(h[0], (h[3][0] + h[3][2]) / 2, h[3][3]) for h in self.history if self.last_t - h[0] <= window_s]
+        vx, vy, j = [], [], 0
+        for t, x, y in pts:
+            while t - pts[j][0] > 2 * lag_s or (j + 1 < len(pts) and t - pts[j + 1][0] >= lag_s - 1e-6):
+                j += 1
+            dt = t - pts[j][0]
+            if dt >= lag_s - 1e-6:
+                vx.append((x - pts[j][1]) / dt)
+                vy.append((y - pts[j][2]) / dt)
+        if len(vx) < 4:
+            return None
+        return float(np.median(vx)), float(np.median(vy))
+
+
+def _group(cls: str) -> str:
+    return cls if cls == "person" else "two-wheeler" if cls in ("motorcycle", "bicycle") else "vehicle"
+
+
 class TrackStore:
-    def __init__(self, ttl_s: float = 2.0):
+    def __init__(self, ttl_s: float = 2.0, gap_s: float | None = 0.25, relink_s: float | None = 2.0):
         self.tracks: dict[int, Track] = {}
         self.ttl_s = ttl_s
+        self.gap_s = gap_s  # after a longer gap, restart the filter instead of trusting its extrapolation
+        self.relink_s = relink_s  # a new ID on the spot where one just vanished is the same object
+
+    def _relink(self, tr: Track, live_ids: set[int], t: float) -> None:
+        h = tr.box[3] - tr.box[1]
+        best, best_d = None, 0.5 * h
+        for o in self.tracks.values():
+            if o.id in live_ids or not 0 < t - o.last_t <= self.relink_s:
+                continue
+            if _group(o.stable_cls) != _group(tr.cls):
+                continue
+            if not 0.7 <= h / max(o.box[3] - o.box[1], 1e-6) <= 1.43:
+                continue
+            gap = t - o.last_t
+            for k in (0.0, 1.0):  # it stopped, or it kept moving
+                d = ((o.pos[0] + k * gap * o.vel[0] - tr.pos[0]) ** 2 + (o.pos[1] + k * gap * o.vel[1] - tr.pos[1]) ** 2) ** 0.5
+                if d < best_d:
+                    best, best_d = o, d
+        if best is not None:
+            tr.root = best.root
 
     def update(self, dets: list[Detection], t: float) -> list[Track]:
         live = []
+        live_ids = {d.track_id for d in dets}
         for d in dets:
             tr = self.tracks.get(d.track_id)
             gx, gy = d.ground
             if tr is None:
-                tr = Track(d.track_id, d.cls, t, t, Kalman2D(gx, gy))
+                tr = Track(d.track_id, d.cls, t, t, Kalman2D(gx, gy), root=d.track_id)
+                fresh = True
                 self.tracks[d.track_id] = tr
                 tr.kf.s[:2] = (gx, gy)
             else:
-                tr.kf.step((gx, gy), t - tr.last_t)
+                fresh = False
+                gap = t - tr.last_t
+                if self.gap_s is not None and gap > self.gap_s:
+                    # Unseen for a while: a braking car was not where the filter coasted to, and correcting
+                    # that error would look like driving backwards. Use the average speed over the gap.
+                    x0, y0 = tr.pos
+                    tr.kf = Kalman2D(gx, gy)
+                    tr.kf.s[2:] = ((gx - x0) / gap, (gy - y0) / gap)
+                else:
+                    tr.kf.step((gx, gy), gap)
                 tr.last_t = t
             tr.cls_votes[d.cls] = tr.cls_votes.get(d.cls, 0.0) + d.conf
             tr.history.append((t, tr.pos[0], tr.pos[1], d.box, d.conf))
+            if fresh and self.relink_s is not None:
+                self._relink(tr, live_ids, t)
             live.append(tr)
         for tid in [k for k, v in self.tracks.items() if t - v.last_t > self.ttl_s]:
             del self.tracks[tid]
