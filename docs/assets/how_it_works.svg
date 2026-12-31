@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470" role="img" aria-label="How RoadWarden works: video, detection, tracking, smoothing, rules and a sequential test lead to evidence, a ledger and human review" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7cc4ff"/></marker></defs>
+<rect width="1280" height="470" rx="16" fill="#0b1220"/>
+<path d="M160 166H198" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M360 166H398" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M560 166H598" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M760 166H798" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M970 166H1078" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M775 86V108H860V128" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1005 86V108H910V128" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1165 202V298" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1080 336H972" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1165 372V418H972" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M800 418H732" fill="none" stroke="#7cc4ff" stroke-width="2" marker-end="url(#a)"/>
+<path d="M480 202V263" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<path d="M575 283H1022V318H1078" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<rect x="30" y="130" width="130" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="95.0" y="172.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Video</text>
+<rect x="200" y="130" width="160" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="280.0" y="163.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Detection</text>
+<text x="280.0" y="184.0" text-anchor="middle" font-size="14" fill="#a3b4cc">D-FINE</text>
+<rect x="400" y="130" width="160" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="480.0" y="163.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Tracking</text>
+<text x="480.0" y="184.0" text-anchor="middle" font-size="14" fill="#a3b4cc">ByteTrack</text>
+<rect x="600" y="130" width="160" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="680.0" y="163.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Smoothing</text>
+<text x="680.0" y="184.0" text-anchor="middle" font-size="14" fill="#a3b4cc">Kalman filter</text>
+<rect x="800" y="130" width="170" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="885.0" y="163.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Six rules</text>
+<text x="885.0" y="184.0" text-anchor="middle" font-size="14" fill="#a3b4cc">frame by frame</text>
+<rect x="1080" y="130" width="170" height="72" rx="10" fill="#ff5a5a" stroke="#ff5a5a" stroke-width="1.5"/>
+<text x="1165.0" y="163.0" text-anchor="middle" font-size="18" font-weight="700" fill="#1a0606">Decision</text>
+<text x="1165.0" y="184.0" text-anchor="middle" font-size="14" fill="#3a0d0d">sequential test</text>
+<rect x="690" y="28" width="170" height="58" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="775.0" y="63.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Signal state</text>
+<rect x="910" y="28" width="190" height="58" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="1005.0" y="63.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Scene calibration</text>
+<rect x="1080" y="300" width="170" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="1165.0" y="333.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Evidence</text>
+<text x="1165.0" y="354.0" text-anchor="middle" font-size="14" fill="#a3b4cc">blurred clip + photo</text>
+<rect x="800" y="300" width="170" height="72" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="885.0" y="333.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Plate reading</text>
+<text x="885.0" y="354.0" text-anchor="middle" font-size="14" fill="#a3b4cc">votes or abstains</text>
+<rect x="800" y="386" width="170" height="64" rx="10" fill="#16233c" stroke="#3b5478" stroke-width="1.5"/>
+<text x="885.0" y="415.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Ledger</text>
+<text x="885.0" y="436.0" text-anchor="middle" font-size="14" fill="#a3b4cc">hash-chained</text>
+<rect x="560" y="386" width="170" height="64" rx="10" fill="#7cc4ff" stroke="#7cc4ff" stroke-width="1.5"/>
+<text x="645.0" y="415.0" text-anchor="middle" font-size="18" font-weight="700" fill="#06121f">Human review</text>
+<text x="645.0" y="436.0" text-anchor="middle" font-size="14" fill="#123049">control room</text>
+<rect x="385" y="265" width="190" height="72" rx="10" fill="#0b1220" stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="480.0" y="298.0" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Second opinion</text>
+<text x="480.0" y="319.0" text-anchor="middle" font-size="14" fill="#a3b4cc">vision-language model</text>
+<text x="1024" y="156" text-anchor="middle" font-size="14" fill="#a3b4cc">evidence</text>
+<text x="700" y="272" text-anchor="middle" font-size="14" fill="#a3b4cc">suggests cases, never decides</text>
+</svg>

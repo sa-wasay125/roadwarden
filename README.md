@@ -89,24 +89,8 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
 
 ## 🧠 How it works
 
-```mermaid
-flowchart LR
-    A[🎥 Video] --> B[D-FINE<br/>detection]
-    B --> C[ByteTrack<br/>tracking]
-    C --> D[Kalman<br/>smoothing]
-    D --> E{Violation rules}
-    S[🚦 Signal state] --> E
-    K[📐 Scene calibration] --> E
-    E -->|per-frame evidence| F[SPRT<br/>decision]
-    F --> G[Evidence capture]
-    C -->|motorcycles, after the run| V[Vision-language model<br/>second opinion]
-    V -->|suggests or comments,<br/>never decides| G
-    G --> P[🔤 Plate OCR<br/>vote + abstain]
-    G --> L[(🔗 Hash-chained<br/>ledger)]
-    L --> R[👤 Human review<br/>control room]
-    classDef optional stroke-dasharray: 5 5
-    class V optional
-```
+<p align="center"><img src="docs/assets/how_it_works.svg" alt="Video goes through detection, tracking, smoothing, six rules and a sequential test. Confirmed cases become blurred evidence with a plate reading and a hash-chained ledger entry, and a person reviews each one." width="100%"></p>
+
 <p align="center"><sub>The dashed box is optional: turn it on with <code>--second-opinion</code>.</sub></p>
 
 **Decisions by sequential test, not fixed voting.** A "3 of 5 frames" rule fires on detector flicker and treats a
