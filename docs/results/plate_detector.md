@@ -4,8 +4,8 @@
 
 | Model | AP@0.5 (95% CI) | AP@0.5:0.95 | Precision | Recall | ms / photo |
 |---|---|---|---|---|---|
-| `plate_det.onnx` | **0.942** (0.910–0.969) | 0.557 | 0.900 | 0.926 | 22 |
-| `plate_det.pt` | **0.962** (0.933–0.985) | 0.606 | 0.953 | 0.943 | 21 |
+| `plate_det.onnx` | **0.942** (0.910–0.969) | 0.557 | 0.900 | 0.926 | 16 |
+| `plate_det.pt` | **0.962** (0.933–0.985) | 0.606 | 0.953 | 0.943 | 14 |
 
 Precision and recall at confidence 0.35. Intervals by resampling photos. Every model is scored by the same code. Speed: 4-core CPU.
 

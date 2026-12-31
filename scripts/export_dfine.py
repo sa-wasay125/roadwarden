@@ -35,6 +35,48 @@ def half(m) -> None:
     m.graph.node.extend(nodes)
 
 
+def bake_positions(m) -> None:
+    """Replace the position code with its numbers: they are the same for every image, and ONNX Runtime before 1.24
+    can't compute them (64-bit cosine)."""
+    import numpy as np
+    import onnx
+    import onnxruntime as ort
+    from onnx import TensorProto, helper, numpy_helper
+
+    g = m.graph
+    todo, casts = [o for n in g.node if n.op_type in ("Sin", "Cos") for o in n.output], []
+    if not todo:
+        return
+    while todo:  # follow the 64-bit values to where they become 32-bit
+        name = todo.pop()
+        for n in g.node:
+            if name in n.input:
+                if n.op_type == "Cast" and n.attribute[0].i == TensorProto.FLOAT:
+                    casts.append(n)
+                else:
+                    todo += n.output
+    names = sorted({c.output[0] for c in casts})
+    probe = onnx.ModelProto()
+    probe.CopyFrom(m)
+    probe.graph.output.extend(helper.make_empty_tensor_value_info(n) for n in names)
+    sess = ort.InferenceSession(probe.SerializeToString(), providers=["CPUExecutionProvider"])
+    size = [d.dim_value for d in g.input[0].type.tensor_type.shape.dim]
+    a, b = (sess.run(names, {g.input[0].name: np.full(size, v, np.float32)}) for v in (0.1, 0.9))
+    if not all(np.array_equal(x, y) for x, y in zip(a, b)):
+        raise ValueError("the position code depends on the image")
+    g.initializer.extend(numpy_helper.from_array(v, n) for n, v in zip(names, a))
+    keep, need = [], {o.name for o in g.output}
+    for n in reversed(g.node):  # drop what nothing uses any more
+        if need & set(n.output) and not set(n.output) <= set(names):
+            keep.append(n)
+            need |= set(n.input)
+    keep = [onnx.NodeProto.FromString(n.SerializeToString()) for n in reversed(keep)]
+    used = [onnx.TensorProto.FromString(t.SerializeToString()) for t in g.initializer if t.name in need]
+    del g.node[:], g.initializer[:]
+    g.node.extend(keep)
+    g.initializer.extend(used)
+
+
 def export(model, names: dict[int, str], out: Path, imgsz: int, source: str, licence: str,
            score_ref: float | None = None) -> None:
     """Shared with train_plates_dfine.py. Names, size, source and licence travel inside the file."""
@@ -60,6 +102,7 @@ def export(model, names: dict[int, str], out: Path, imgsz: int, source: str, lic
     if score_ref:
         props["score_ref"] = str(score_ref)
     onnx.helper.set_model_props(m, props)
+    bake_positions(m)
     half(m)
     onnx.checker.check_model(m)
     onnx.save(m, str(out))
