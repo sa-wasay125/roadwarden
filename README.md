@@ -19,6 +19,7 @@
 </p>
 
 <p align="center">
+  <a href="https://sa-wasay125.github.io/roadwarden/"><b>▶ Try it in your browser</b></a> ·
   <a href="#-see-it-work">Demo</a> ·
   <a href="#-at-a-glance">Results</a> ·
   <a href="#-how-it-works">How it works</a> ·
@@ -40,6 +41,9 @@ The real engine on simulated traffic with noisy detections. A bike carrying <b>t
 A car that <b>stops at the line</b> raises no alarm. A car <b>2.4 s into the red</b> is confirmed at 0.99.
 The evidence meter is the sequential test that makes each decision. Reproduce with <code>python scripts/render_demo_gif.py</code>.
 </sub></p>
+
+**[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it counts the riders on each motorcycle.
+The model runs on your own device, so the photo is never uploaded.
 
 ## 📊 At a glance
 
