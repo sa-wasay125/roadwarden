@@ -6,9 +6,9 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-169%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-171%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
-  <img alt="Status" src="https://img.shields.io/badge/status-day%2016%20of%2019-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-orange">
 </p>
 
 <h3 align="center">Traffic-violation detection that would rather stay silent than be wrong.</h3>
@@ -44,6 +44,8 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
 
 **[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it counts the riders on each motorcycle.
 The model runs on your own device, so the photo is never uploaded.
+
+**[🎥 Watch the one-minute video and read how it was built](https://sa-wasay125.github.io/roadwarden/blog/)** · **[📦 Test your own rules on the open dataset](dataset/README.md)**
 
 ## 📊 At a glance
 
@@ -150,7 +152,7 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[onnx,fast,ocr,api,ui,dev]"
-pytest -q                                    # 169 tests
+pytest -q                                    # 171 tests
 ```
 
 | Command | What it does |
@@ -387,6 +389,7 @@ roadwarden/
 └── rules/            red_light · wrong_way · triple_riding · parking · overspeed · no_helmet · baseline (naive, for ablation)
 configs/              Scene and runtime configs
 docs/                 Recording guide, label templates, benchmark results
+dataset/              Open benchmark: simulated junction traffic + scorer
 scripts/              Reproducible benchmarks and figures
 tests/                Unit + end-to-end tests
 ```
@@ -394,7 +397,7 @@ tests/                Unit + end-to-end tests
 
 ## 🗺️ Roadmap
 
-<p><img alt="progress" src="https://img.shields.io/badge/progress-16%20of%2019%20days-ffd23f?style=for-the-badge"></p>
+<p><img alt="progress" src="https://img.shields.io/badge/progress-19%20of%2019%20days-ffd23f?style=for-the-badge"></p>
 
 - [x] **Day 1:** Core engine: detection, tracking, Kalman smoothing, SPRT, signal state, calibration
 - [x] **Day 2:** Red-light, wrong-way, triple-riding and illegal-parking rules · traffic simulator · baseline ablation
@@ -409,7 +412,8 @@ tests/                Unit + end-to-end tests
 - [ ] **Days 11–13 (needs clips):** Real-video accuracy on the 40+ recorded clips
 - [x] **Days 14–15:** Vision-language second opinion: triple riding found 7 → 16 of 20 on held-out photos
 - [x] **Day 16:** ONNX models, web API, locked-down Docker image, and no AGPL parts left: motorcycles found 76% → 93% on held-out photos
-- [ ] **Days 17–19:** Open dataset release · blog post · demo video
+- [x] **Days 17–19:** [Open dataset](dataset/README.md) (simulated junction, exact ground truth, its own scorer) · [blog post and demo video](https://sa-wasay125.github.io/roadwarden/blog/)
+- [ ] **After that (needs clips):** Real, anonymised junction clips added to the dataset
 
 ## 🧰 Built with
 
@@ -436,7 +440,7 @@ for the dataset is recorded with permission and anonymised.
 
 ## 📄 Licences and credits
 
-- **RoadWarden's own code, figures and the demo animation:** [MIT](LICENSE).
+- **RoadWarden's own code, figures, demo animation and video:** [MIT](LICENSE). **The open dataset:** [CC BY 4.0](dataset/README.md).
 - **Vehicle detector** (`weights/dfine_s.onnx`): [D-FINE-S](https://github.com/Peterande/D-FINE), Peng et al. (2024), Apache-2.0, exported to ONNX.
 - **Plate detector** (`weights/plate_det.onnx`): fine-tuned from D-FINE-N, Apache-2.0. **Helmet classifier** (`weights/helmet_cls.onnx`): fine-tuned from
   ConvNeXt-Atto via [timm](https://github.com/huggingface/pytorch-image-models), Apache-2.0. [Model cards](weights/README.md).
@@ -454,4 +458,4 @@ for the dataset is recorded with permission and anonymised.
 - **Models run on** [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) or OpenVINO; the web API uses [FastAPI](https://github.com/fastapi/fastapi) (MIT).
 - Every dataset and its licence: [`DATA_SOURCES.md`](DATA_SOURCES.md). Research-only data is never redistributed.
 
-<p align="center"><sub>Built by <a href="https://github.com/sa-wasay125">@sa-wasay125</a> · ⭐ Star the repo to follow the 19-day build</sub></p>
+<p align="center"><sub>Built by <a href="https://github.com/sa-wasay125">@sa-wasay125</a> · ⭐ Star the repo if it is useful</sub></p>

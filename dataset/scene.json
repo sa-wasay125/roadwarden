@@ -1,0 +1,86 @@
+{
+ "width": 1280,
+ "height": 720,
+ "fps": 25,
+ "clip_seconds": 90.0,
+ "stop_line_y": 400.0,
+ "stop_line_x": [
+  180,
+  990
+ ],
+ "traffic_direction": "up the frame (decreasing y)",
+ "lane_polygon": [
+  [
+   180,
+   0
+  ],
+  [
+   990,
+   0
+  ],
+  [
+   990,
+   720
+  ],
+  [
+   180,
+   720
+  ]
+ ],
+ "no_parking_polygon": [
+  [
+   1060,
+   60
+  ],
+  [
+   1275,
+   60
+  ],
+  [
+   1275,
+   715
+  ],
+  [
+   1060,
+   715
+  ]
+ ],
+ "parking_limit_s": 20.0,
+ "red_light_grace_s": 0.5,
+ "signal": {
+  "period_s": 45.0,
+  "phases": [
+   {
+    "from": 0,
+    "to": 18,
+    "state": "green"
+   },
+   {
+    "from": 18,
+    "to": 21,
+    "state": "amber"
+   },
+   {
+    "from": 21,
+    "to": 45,
+    "state": "red"
+   }
+  ]
+ },
+ "splits": {
+  "dev": {
+   "clips": 12,
+   "minutes": 18.0,
+   "vehicles": 1134,
+   "boxes": 412548,
+   "scored_offences": 117
+  },
+  "test": {
+   "clips": 24,
+   "minutes": 36.0,
+   "vehicles": 2246,
+   "boxes": 812560,
+   "scored_offences": 238
+  }
+ }
+}

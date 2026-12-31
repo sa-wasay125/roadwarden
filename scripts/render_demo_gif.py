@@ -134,14 +134,14 @@ def banner(img, text, x, y):
     cv2.putText(img, text, (x + 6, y), cv2.FONT_HERSHEY_DUPLEX, 0.7, (255, 255, 255), 1, cv2.LINE_AA)
 
 
-def main():
+def frames(found: list):
+    """Yield the drawn frames (12.5 per second). Confirmed violations are added to `found`."""
     rng = random.Random(4)
     ep = episode(rng)
     red, triple = RedLightRule(), TripleRidingRule()
     eng = Engine(scene(), [red, triple], (W, H))
     bg = background()
-    tmp = Path(tempfile.mkdtemp())
-    found, bars_hist, n = [], {}, 0
+    bars_hist = {}
     for i in range(int(DUR * FPS)):
         t = i / FPS
         ctx, v = eng.step(i, t, None, detections(ep, t, rng, sigma=3.0, dropout=0.05))
@@ -184,12 +184,14 @@ def main():
         evidence_panel(img, list(bars_hist.values()))
         cv2.putText(img, "RoadWarden  |  simulator view", (20, 34), cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), 1,
                     cv2.LINE_AA)
+        yield img
+    yield from [img] * int(FPS / 2 * 2)  # hold the last frame ~2 s
+
+
+def main():
+    tmp, found = Path(tempfile.mkdtemp()), []
+    for n, img in enumerate(frames(found)):
         cv2.imwrite(str(tmp / f"f{n:04d}.png"), img)
-        n += 1
-    hold = [img] * int(FPS / 2 * 2)  # hold the last frame ~2 s
-    for im in hold:
-        cv2.imwrite(str(tmp / f"f{n:04d}.png"), im)
-        n += 1
     out = ROOT / "docs" / "assets" / "demo.gif"
     vf = f"scale={OUT_W}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS / 2), "-i", str(tmp / "f%04d.png"),

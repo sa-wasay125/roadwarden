@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1,334 false alarms, then 1: building RoadWarden</title>
+<meta name="description" content="What I learned building a traffic-violation detector that knows when to stay quiet.">
+<meta property="og:title" content="1,334 false alarms, then 1: building a traffic camera that knows when to stay quiet">
+<meta property="og:description" content="What I learned building a traffic-violation detector that knows when to stay quiet.">
+<meta property="og:image" content="https://sa-wasay125.github.io/roadwarden/assets/video_poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#dbe5f3;font:18px/1.7 Inter,"Segoe UI",system-ui,sans-serif}
+nav,article{max-width:720px;margin:0 auto;padding:24px 20px}
+nav{display:flex;justify-content:space-between;font-size:16px}
+nav a:first-child{font-weight:800;color:#fff;text-decoration:none}
+article{padding-bottom:72px}
+h1{font-size:clamp(30px,5.4vw,44px);line-height:1.15;letter-spacing:-.02em;color:#fff;margin:20px 0 12px;text-wrap:balance}
+h2{font-size:26px;line-height:1.3;color:#fff;margin:48px 0 10px;text-wrap:balance}
+a{color:#7cc4ff}strong{color:#fff}
+h1+p{color:#a3b4cc}
+img,video{display:block;width:100%;height:auto;border-radius:10px;margin:28px 0}
+video{aspect-ratio:16/9;background:#000}
+li{margin:8px 0}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<nav><a href="../">RoadWarden</a><a href="https://github.com/sa-wasay125/roadwarden">Code on GitHub</a></nav>
+<article>
+<h1>1,334 false alarms, then 1: building a traffic camera that knows when to stay quiet</h1>
+<p><em>What I learned building RoadWarden, a traffic-violation detector that runs on an ordinary CPU.</em></p>
+<video controls playsinline preload="none" poster="../assets/video_poster.jpg" src="../assets/roadwarden_demo.mp4" aria-label="One-minute demo of RoadWarden, with captions and no sound"></video>
+<p>Finding a motorcycle in a picture is the easy part. The hard part is being sure enough to accuse someone.</p>
+<p>I started RoadWarden after seeing hackathon projects that spot helmets and count riders on video. They look great in a demo. But a box that flickers for two frames can become a fine in someone's letterbox. So I built mine around one question: <strong>how sure are we, really?</strong></p>
+<h2>One frame is not evidence</h2>
+<p>The simplest detector works like this: if a car's box is past the line while the light is red, flag it. I built that version first, as a baseline, and ran it on 36 minutes of simulated traffic at a busy junction.</p>
+<p>It raised <strong>1,334 false alarms</strong>, for 238 real offences.</p>
+<p>Boxes shake. Cars stop with their bumper on the line. A person walking past a scooter looks like a passenger. Each of these fools a rule that trusts single frames.</p>
+<p>RoadWarden collects evidence instead. Every frame adds a little for or against, weighted by how confident the detector was, until the total is strong enough to decide. It is a method from 1940s quality control, called a sequential probability ratio test. Clear cases take a few frames. Unclear ones wait.</p>
+<p>On the same traffic: all 238 offences found, <strong>1 false alarm</strong>.</p>
+<p><img alt="F1 score when each part of RoadWarden is switched off" src="../assets/ablation.png" /></p>
+<p>Then I switched off one part at a time to see what mattered. The clever statistics helped, cutting false alarms from 7 to 1. But two plain ideas did far more: a small safety margin at the stop line, and letting each person belong to only one bike. Remove either, and about 145 false alarms come back.</p>
+<h2>Reading my own mistakes fixed more than tuning did</h2>
+<p>An earlier version made 22 false alarms on that test. Instead of adjusting numbers, I checked each kind of error on separate practice clips:</p>
+<ul>
+<li>A braking car that vanished for a moment looked as if it was <em>reversing</em> when it came back.</li>
+<li>A bike and its own rider could swap identities.</li>
+<li>A vehicle that got a new ID also got a second ticket.</li>
+</ul>
+<p>These were bugs, not bad settings. Fixing them took 22 down to 2, and a new tracker later took it to 1.</p>
+<h2>Check your data before you trust your score</h2>
+<p>The number-plate dataset I used comes with its own training and test parts. But 1,513 photos appear in more than one part, as edited copies. A model tested that way is partly being asked about pictures it has already seen.</p>
+<p>So I grouped every copy with its original before splitting. I did the same for helmets, where photos taken in a burst look almost identical. My scores are less flattering than they could be, and I trust them more.</p>
+<h2>"I don't know" is a feature</h2>
+<p>A wrong plate is worse than no plate, because it blames someone who wasn't there.</p>
+<p>RoadWarden reads a plate in many frames and compares the readings. If they disagree, it says <em>unread</em> and leaves it to a person. On 300 computer-drawn plates, the usual approach of trusting the most confident frame got <strong>48%</strong> of vehicles wrong. Voting and abstaining got <strong>3%</strong> wrong, and still read more plates correctly.</p>
+<h2>A second opinion that isn't allowed to decide</h2>
+<p>Detectors miss a child squeezed between two adults. So I added a small vision-language model that looks at each motorcycle again and can suggest a case.</p>
+<p>On 70 held-out photos, triple riding found went from 7 to <strong>16 of 20</strong>. False alarms went up as well, from 9 to 14 of 50. That is acceptable only because a person reviews everything. I tried the same trick on helmets and it made things slightly worse, so it is switched off there.</p>
+<h2>Choosing parts you can actually give away</h2>
+<p>My first version used a popular detector whose licence (AGPL) puts conditions on anyone who builds on it. I replaced it with one that has a permissive licence. It turned out to be better too: on 150 photos neither had seen, motorcycles found went from 76% to <strong>93%</strong>.</p>
+<p>It wasn't free. The new one is slower, about 17 frames per second against 24 to 29 on the same machine.</p>
+<h2>What I have not proved</h2>
+<p>This matters more than any number above.</p>
+<ul>
+<li><strong>There is no real-road accuracy yet.</strong> The false-alarm results come from a simulator that I wrote myself. They show the logic holds up under noise, not that it works at your junction.</li>
+<li>The detector and helmet results are on real photos, but taken at street level, not from a pole.</li>
+<li>Tiny, distant heads are still a weak spot for the helmet check.</li>
+</ul>
+<p>The tool that will measure real video is ready. Next I need to record and label clips.</p>
+<h2>Try it</h2>
+<ul>
+<li><strong><a href="https://sa-wasay125.github.io/roadwarden/">Try the detector in your browser</a></strong>. Your photo never leaves your device.</li>
+<li><strong><a href="https://github.com/sa-wasay125/roadwarden">Read the code</a></strong>.</li>
+<li><strong><a href="https://github.com/sa-wasay125/roadwarden/tree/main/dataset">Test your own rules</a></strong> on the same 36 minutes of traffic. I'd like to see someone beat it.</li>
+</ul>
+</article>
+</body>
+</html>
