@@ -104,7 +104,8 @@ class RuntimeCfg:
     backend: str = "auto"  # auto | openvino | onnxruntime (.onnx) | pytorch (.pt); auto = OpenVINO when installed
     helmet_model: str | None = None  # custom 2-class model: helmet / no_helmet
     plate_model: str | None = None  # custom 1-class licence-plate detector
-    ocr_backend: str = "easyocr"  # easyocr | none
+    ocr_backend: str = "platenet"  # platenet (weights/plate_ocr.onnx, trained on plates) | easyocr | none
+    ocr_model: str = "weights/plate_ocr.onnx"
     plate_region: str = "IN"
     # Sequential evidence test (SPRT) error budget
     sprt_alpha: float = 0.01  # tolerated false-alarm rate per decision

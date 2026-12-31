@@ -1,48 +1,50 @@
 {
- "frame_exact": 0.3375,
- "frame_exact_after_repair": 0.5554166666666667,
+ "frame_exact": 0.6066666666666667,
+ "frame_exact_after_repair": 0.5758333333333333,
  "by_text_height": {
   "< 14 px": {
    "frames": 600,
-   "raw": 0.14,
-   "repaired": 0.25166666666666665
+   "raw": 0.34,
+   "repaired": 0.33
   },
   "14-20 px": {
    "frames": 449,
-   "raw": 0.3051224944320713,
-   "repaired": 0.4766146993318486
+   "raw": 0.6057906458797327,
+   "repaired": 0.5634743875278396
   },
   "20-28 px": {
    "frames": 727,
-   "raw": 0.4126547455295736,
-   "repaired": 0.6850068775790922
+   "raw": 0.7152682255845942,
+   "repaired": 0.6822558459422283
   },
   ">= 28 px": {
    "frames": 624,
-   "raw": 0.46314102564102566,
-   "repaired": 0.7532051282051282
+   "raw": 0.7371794871794872,
+   "repaired": 0.6971153846153846
   }
  },
  "vehicle": {
   "best frame": {
-   "correct": 0.5166666666666667,
-   "wrong": 0.48333333333333334,
-   "none": 0.0
+   "correct": 0.7633333333333333,
+   "wrong": 0.21666666666666667,
+   "none": 0.02
   },
   "majority": {
-   "correct": 0.49333333333333335,
-   "wrong": 0.5066666666666667,
-   "none": 0.0
+   "correct": 0.7533333333333333,
+   "wrong": 0.22666666666666666,
+   "none": 0.02
   },
   "RoadWarden": {
-   "correct": 0.6066666666666667,
-   "wrong": 0.03,
-   "none": 0.36333333333333334
+   "correct": 0.7133333333333334,
+   "wrong": 0.0,
+   "none": 0.2866666666666667
   }
  },
  "vehicles": 300,
  "frames_per_vehicle": 8,
  "seed": 2026,
- "voter": "defaults",
- "ocr": "EasyOCR (Apache-2.0), allowlist A-Z0-9"
+ "voter": {
+  "edit_decay": 0.5
+ },
+ "ocr": "PlateNet (fast-plate-ocr cct-xs-v2, MIT)"
 }

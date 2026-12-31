@@ -1,5 +1,5 @@
-/* RoadWarden's tracker and red-light rule, for the browser.
-   A port of roadwarden/{bytetrack,tracks,sprt,signal}.py and rules/red_light.py.
+/* RoadWarden's tracker, six rules and plate vote, for the browser.
+   A port of roadwarden/{bytetrack,tracks,sprt,signal,association,speed,plates}.py and rules/*.py.
    tests/test_web_engine.py feeds both versions the same traffic and compares every decision. */
 (function (root) {
 'use strict';
@@ -59,7 +59,7 @@ const TENTATIVE = 0, ACTIVE = 1, LOST = 2, POS = 1 / 20, VEL = 1 / 160, sq = x =
 class BoxTrack {
   constructor(id, d, frame, state) {
     const [x1, y1, x2, y2] = d.box, h = Math.max(y2 - y1, 1e-6);
-    Object.assign(this, { id, state, start: frame, seen: frame, conf: d.conf, cls: d.cls });
+    Object.assign(this, { id, state, start: frame, seen: frame, conf: d.conf, cls: d.cls, src: d });
     this.f = [[x1 + (x2 - x1) / 2, 1], [y1 + (y2 - y1) / 2, 1], [(x2 - x1) / h, 0], [h, 1]]
       .map(([p, s]) => new Axis(p, s ? sq(2 * POS * h) : 1e-4, s ? sq(10 * VEL * h) : 1e-10));
   }
@@ -71,7 +71,7 @@ class BoxTrack {
   update(d, frame) {
     const [x1, y1, x2, y2] = d.box, h0 = this.f[3].p, h = Math.max(y2 - y1, 1e-6);
     [x1 + (x2 - x1) / 2, y1 + (y2 - y1) / 2, (x2 - x1) / h, h].forEach((z, i) => this.f[i].correct(z, i === 2 ? 1e-2 : sq(POS * h0)));
-    this.conf = d.conf; this.cls = d.cls; this.seen = frame; this.state = ACTIVE;
+    this.conf = d.conf; this.cls = d.cls; this.src = d; this.seen = frame; this.state = ACTIVE;
   }
   get box() { const [x, y, a, h] = this.f.map(f => f.p); return [x - a * h / 2, y - h / 2, x + a * h / 2, y + h / 2]; }
 }
@@ -99,7 +99,7 @@ class ByteTrack {
     const dup = new Set(), lost = this.tracks.filter(t => t.state === LOST);
     for (const a of this.tracks) if (a.state === ACTIVE) for (const b of lost) if (iou(a.box, b.box) > 0.85) dup.add(a.seen - a.start > b.seen - b.start ? b : a);
     this.tracks = this.tracks.filter(t => !dup.has(t));
-    return this.tracks.filter(t => t.state === ACTIVE && t.seen === this.frame).map(t => ({ id: t.id, cls: t.cls, box: t.box, conf: t.conf }));
+    return this.tracks.filter(t => t.state === ACTIVE && t.seen === this.frame).map(t => ({ id: t.id, cls: t.cls, box: t.box, conf: t.conf, src: t.src }));
   }
 }
 
@@ -118,13 +118,14 @@ class Store {
     const live = [], ids = new Set(dets.map(d => d.id));
     for (const d of dets) {
       const gx = (d.box[0] + d.box[2]) / 2, gy = d.box[3]; let tr = this.tracks.get(d.id); const isNew = !tr;
-      if (isNew) this.tracks.set(d.id, tr = { id: d.id, root: d.id, kf: new Ground(gx, gy), votes: {}, last: t });
+      if (isNew) this.tracks.set(d.id, tr = { id: d.id, root: d.id, kf: new Ground(gx, gy), votes: {}, first: t, last: t, hist: [] });
       else {
         const gap = t - tr.last;
         if (gap > 0.25) tr.kf = new Ground(gx, gy, (gx - tr.kf.x.p) / gap, (gy - tr.kf.y.p) / gap); else tr.kf.step(gx, gy, gap);
         tr.last = t;
       }
-      tr.votes[d.cls] = (tr.votes[d.cls] || 0) + d.conf; tr.box = d.box; tr.conf = d.conf;
+      tr.votes[d.cls] = (tr.votes[d.cls] || 0) + d.conf; tr.box = d.box; tr.conf = d.conf; tr.shape = d.src ? d.src.box : d.box;   // shape: as detected, for cutting out and drawing
+      tr.hist.push({ t, box: d.box }); if (tr.hist.length > 120) tr.hist.shift();
       tr.cls = Object.keys(tr.votes).reduce((a, b) => tr.votes[b] > tr.votes[a] ? b : a);
       if (isNew) this.relink(tr, d.cls, ids, t);
       live.push(tr);
@@ -148,10 +149,12 @@ class Store {
 
 /* ---- sequential test: add up evidence until it is strong enough ---- */
 class SPRT {
-  constructor(alpha = 0.01, beta = 0.05) { this.up = Math.log((1 - beta) / alpha); this.low = Math.log(beta / (1 - alpha)); this.llr = 0; this.n = 0; this.done = false; }
+  constructor(alpha = 0.01, beta = 0.05, hit = 0.85, fa = 0.15) {
+    this.yes = Math.log(hit / fa); this.no = Math.log((1 - hit) / (1 - fa)); this.up = Math.log((1 - beta) / alpha); this.low = Math.log(beta / (1 - alpha)); this.llr = 0; this.n = 0; this.done = false;
+  }
   update(yes, w) {
     if (this.done) return;
-    this.llr = Math.max(this.low, this.llr + Math.max(0, Math.min(1, w)) * (yes ? 1 : -1) * Math.log(0.85 / 0.15)); this.n++;
+    this.llr = Math.max(this.low, this.llr + Math.max(0, Math.min(1, w)) * (yes ? this.yes : this.no)); this.n++;
     this.done = this.llr >= this.up;
   }
   get confidence() { return 1 / (1 + Math.exp(-this.llr)); }
@@ -218,6 +221,233 @@ class RedLight {
     return out;
   }
 }
-const api = { iou, assign, ByteTrack, Store, SPRT, Signal, RedLight, lightColour, VEHICLES };
+
+/* ---- small helpers ---- */
+const speedOf = tr => Math.hypot(tr.kf.x.v, tr.kf.y.v), pos = tr => [tr.kf.x.p, tr.kf.y.p], tall = b => b[3] - b[1];
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+const median = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const cosine = (u, v) => { const n = Math.hypot(...u) * Math.hypot(...v); return n ? (u[0] * v[0] + u[1] * v[1]) / n : 0; };
+function inside([x, y], poly) {
+  let r = false;
+  poly.forEach(([x1, y1], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; if ((y1 > y) !== (y2 > y) && x <= x1 + (y - y1) * (x2 - x1) / (y2 - y1)) r = !r; });
+  return r;
+}
+class Rule {
+  constructor(ttl = 5) { this.state = new Map(); this.fired = new Set(); this.ttl = ttl; }
+  of(id, t, make) { let s = this.state.get(id); if (!s) this.state.set(id, s = make()); s.last = t; return s; }
+  tidy(t) { for (const [k, s] of this.state) if (t - s.last > this.ttl) this.state.delete(k); }
+}
+const found = (type, tr, t, at, confidence, box, details) => ({ type, id: tr.id, root: tr.root, cls: tr.cls, t, at, confidence, box, ...details });
+
+/* ---- wrong way: smoothed motion against the lane's direction, confirmed by the median of many short steps ---- */
+function motion(tr) {
+  const pts = tr.hist.filter(h => tr.last - h.t <= 0.8).map(h => [h.t, (h.box[0] + h.box[2]) / 2, h.box[3]]), vx = [], vy = []; let j = 0;
+  for (const [t, x, y] of pts) {
+    while (t - pts[j][0] > 0.4 || (j + 1 < pts.length && t - pts[j + 1][0] >= 0.2 - 1e-6)) j++;
+    const dt = t - pts[j][0]; if (dt >= 0.2 - 1e-6) { vx.push((x - pts[j][1]) / dt); vy.push((y - pts[j][2]) / dt); }
+  }
+  return vx.length < 4 ? null : [median(vx), median(vy)];
+}
+class WrongWay extends Rule {
+  constructor(lanes) { super(); this.lanes = lanes; }          // [{polygon, direction: [x, y]}]
+  update(tracks, t) {
+    const out = [];
+    for (const tr of tracks) {
+      if (!VEHICLES.has(tr.cls) || this.fired.has(tr.id)) continue;
+      const s = this.of(tr.id, t, () => ({ test: new SPRT(0.01, 0.05, 0.9, 0.1) })); if (tr.last - tr.first < 0.4) continue;
+      const lane = this.lanes.find(l => inside(pos(tr), l.polygon)), h = Math.max(tall(tr.box), 1); if (!lane || speedOf(tr) < 0.6 * h) continue;
+      const c = cosine([tr.kf.x.v, tr.kf.y.v], lane.direction);
+      if (c < -0.5) { const m = motion(tr); if (!m || cosine(m, lane.direction) >= -0.5 || Math.hypot(...m) < 0.3 * h) continue; }
+      s.test.update(c < -0.5, tr.conf);
+      if (s.test.done) { this.fired.add(tr.id); out.push(found('wrong_way', tr, t, t, s.test.confidence, tr.box)); }
+    }
+    this.tidy(t); return out;
+  }
+}
+
+/* ---- illegal parking: standing in the area longer than allowed, even if the track ID changes ---- */
+class Parking extends Rule {
+  constructor(zones) { super(15); this.zones = zones; this.lost = []; }     // [{polygon, limit}]
+  static box(tr) { const h = tr.hist.slice(-10); return [0, 1, 2, 3].map(i => mean(h.map(q => q.box[i]))); }
+  static same(a, b) {
+    const ha = tall(a), hb = tall(b), r = ha / Math.max(hb, 1e-6);
+    return r >= 0.75 && r <= 1.33 && Math.hypot((a[0] + a[2] - b[0] - b[2]) / 2, a[3] - b[3]) <= 0.3 * Math.max(ha, hb);
+  }
+  inherit(tr, t, ids) {
+    let best = null; const now = Parking.box(tr);
+    const gone = [...this.state].filter(([id, s]) => !ids.has(id) && !this.fired.has(id) && s.start !== null).map(([, s]) => s);
+    for (const l of [...this.lost, ...gone]) if (t - l.last <= 15 && Parking.same(l.box, now) && (!best || l.start < best.start)) best = l;
+    if (!best) return null;
+    const got = { start: best.start, zone: best.zone }, i = this.lost.indexOf(best);
+    if (i >= 0) this.lost.splice(i, 1); else best.start = null;
+    return got;
+  }
+  update(tracks, t) {
+    const out = [], seen = new Set(), ids = new Set(tracks.map(tr => tr.id));
+    for (const tr of tracks) {
+      if (!VEHICLES.has(tr.cls) || this.fired.has(tr.id)) continue;
+      seen.add(tr.id);
+      const zone = this.zones.find(z => inside(pos(tr), z.polygon)), still = speedOf(tr) < 0.08 * Math.max(tall(tr.box), 1);
+      let s = this.state.get(tr.id); if (!s) this.state.set(tr.id, s = { start: null, zone: null, ok: null, confs: [] });
+      if (zone && still && tr.last - tr.first <= 1 && !s.inherited) {
+        const g = this.inherit(tr, t, ids); if (g && (s.start === null || g.start < s.start)) Object.assign(s, g, { inherited: true, ok: t });
+      }
+      s.last = t; s.box = Parking.box(tr);
+      if (zone && still) { if (s.start === null || s.zone !== zone) { s.start = t; s.zone = zone; } s.ok = t; s.confs.push(tr.conf); }
+      else if (s.ok !== null && t - s.ok > 2) { s.start = s.zone = s.ok = null; s.confs = []; }
+      if (s.start !== null && t - s.start >= s.zone.limit) {
+        this.fired.add(tr.id);
+        const age = tr.last - tr.first, fps = age > 0 ? tr.hist.length / Math.max(age, 1e-6) : 25, cover = s.inherited ? 1 : Math.min(1, s.confs.length / Math.max(fps * (t - s.start), 1));
+        out.push(found('illegal_parking', tr, s.start, t, s.confs.length ? mean(s.confs.slice(-250)) * (0.5 + 0.5 * cover) : 0.5, tr.box, { limit: s.zone.limit }));
+      }
+    }
+    for (const [id, s] of this.state) if (!seen.has(id) && s.start !== null && !this.fired.has(id) && t - s.last > 2) { this.lost.push({ start: s.start, zone: s.zone, box: s.box, last: s.last }); s.start = null; }
+    this.lost = this.lost.filter(l => t - l.last <= 15); this.tidy(t); return out;
+  }
+}
+
+/* ---- speed: road plane from four marked points, a straight-line fit, and an honest error ---- */
+function homography(src, dst) {                                 // exact for four points
+  const m = [];
+  src.forEach(([x, y], i) => { const [u, v] = dst[i]; m.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); });
+  for (let c = 0; c < 8; c++) {
+    let p = c; for (let r = c; r < 8; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+    if (Math.abs(m[p][c]) < 1e-12) return null;
+    [m[c], m[p]] = [m[p], m[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const k = m[r][c] / m[c][c]; for (let j = c; j < 9; j++) m[r][j] -= k * m[c][j]; }
+  }
+  return [...m.map((q, i) => q[8] / q[i]), 1];
+}
+const warp = (H, [x, y]) => { const w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; };
+const apart = (H, a, b) => { const p = warp(H, a), q = warp(H, b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+function random(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const normal = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+function erf(x) { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x < 0 ? -y : y; }
+class Overspeed extends Rule {
+  /* {image: 4 points, world: the same 4 in metres, limit, tolerance}; noise: 64 x 4 click errors in pixels */
+  constructor(road, noise) {
+    super(); Object.assign(this, { tolerance: 5 }, road); this.H = homography(this.image, this.world); this.speeds = new Map();
+    const r = random(1); noise = noise || Array.from({ length: 64 }, () => this.image.map(() => [2 * normal(r), 2 * normal(r)]));
+    this.tries = noise.map(n => homography(this.image.map((p, i) => [p[0] + n[i][0], p[1] + n[i][1]]), this.world)).filter(Boolean);
+  }
+  estimate(pts) {
+    const n = pts.length; if (n < 6) return null;
+    const w = pts.map(p => warp(this.H, [p[1], p[2]])), t0 = mean(pts.map(p => p[0])), tc = pts.map(p => p[0] - t0), sxx = tc.reduce((a, x) => a + x * x, 0); if (!(sxx > 0)) return null;
+    const v = [], q = [];
+    for (const k of [0, 1]) {
+      const m = mean(w.map(p => p[k])), b = tc.reduce((a, x, i) => a + x * (w[i][k] - m), 0) / sxx, e = w.reduce((a, p, i) => a + (p[k] - m - b * tc[i]) ** 2, 0) / Math.max(n - 2, 1);
+      v.push(b); q.push(e / sxx);
+    }
+    const ms = Math.hypot(...v), stat = ms > 1e-9 ? Math.sqrt(v[0] ** 2 * q[0] + v[1] ** 2 * q[1]) / ms : Math.sqrt(q[0] + q[1]), kmh = 3.6 * ms;
+    const k = Math.max(1, Math.floor(n / 5)), mid = a => [mean(a.map(p => p[1])), mean(a.map(p => p[2]))], a = mid(pts.slice(0, k)), b = mid(pts.slice(-k)), d = apart(this.H, a, b);
+    const ds = this.tries.map(H => apart(H, a, b)), m = mean(ds), rel = d > 1e-6 ? Math.max(0.01, Math.sqrt(mean(ds.map(x => (x - m) ** 2))) / d) : 0.01, se = Math.hypot(3.6 * stat, rel * kmh);
+    return { kmh, se, lo: Math.max(0, kmh - 1.959964 * se), hi: kmh + 1.959964 * se };
+  }
+  update(tracks, t) {
+    const out = [], top = this.limit + this.tolerance;
+    for (const tr of tracks) {
+      if (!VEHICLES.has(tr.cls)) continue;
+      const s = this.of(tr.id, t, () => ({ pts: [] })), b = tr.box; if (!inside(pos(tr), this.image)) continue;
+      s.pts.push([t, (b[0] + b[2]) / 2, b[3]]); while (t - s.pts[0][0] > 3) s.pts.shift();
+      if (t - s.pts[0][0] < 0.8) continue;
+      const e = this.estimate(s.pts); if (!e) continue;
+      this.speeds.set(tr.id, { ...e, cls: tr.cls, root: tr.root });
+      if (!this.fired.has(tr.id) && e.lo > top) { this.fired.add(tr.id); out.push(found('overspeed', tr, t, t, 0.5 * (1 + erf((e.kmh - top) / e.se / Math.SQRT2)), b, { kmh: e.kmh, lo: e.lo, hi: e.hi, limit: this.limit })); }
+    }
+    this.tidy(t); return out;
+  }
+}
+
+/* ---- riders: every person belongs to at most one two-wheeler, and passers-by are left out ---- */
+const overlap = (a, b) => { const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])); return area(a) > 0 ? w / area(a) : 0; };
+function onBike(p, b) {
+  const [px1, py1, px2, py2] = p, [x1, y1, x2, y2] = b, w = x2 - x1, h = y2 - y1, cx = (px1 + px2) / 2;
+  if (py2 > y2 + 0.15 * h || py2 < y1 - 0.2 * h || cx < x1 - 0.05 * w || cx > x2 + 0.05 * w || py2 - py1 > 2.6 * h) return 0;
+  return overlap(p, [x1 - 0.1 * w, y1 - 1.2 * h, x2 + 0.1 * w, y2]);
+}
+function riders(dets) {                                         // Map: two-wheeler -> its riders
+  const out = new Map(dets.filter(d => d.cls === 'motorcycle' || d.cls === 'bicycle').map(d => [d, []]));
+  for (const p of dets) if (p.cls === 'person') { let best = null, s = 0.45; for (const b of out.keys()) { const v = onBike(p.box, b.box); if (v > s) { best = b; s = v; } } if (best) out.get(best).push(p); }
+  for (const [b, rs] of out) if (rs.length > 1) {
+    const top = Math.max(...rs.map(r => tall(r.box))), big = rs.filter(r => tall(r.box) >= 0.5 * top);
+    out.set(b, rs.filter(r => tall(r.box) >= 0.5 * top || tall(r.box) >= 0.25 * top && big.some(o => overlap(r.box, o.box) >= 0.1)));
+  }
+  return out;
+}
+class TripleRiding extends Rule {
+  update(dets, tracks, t) {
+    const out = [], byId = new Map(tracks.map(tr => [tr.id, tr]));
+    for (const [b, rs] of riders(dets)) {
+      const tr = byId.get(b.id); if (b.cls !== 'motorcycle' || this.fired.has(b.id) || !tr || tr.cls !== 'motorcycle') continue;
+      const s = this.of(b.id, t, () => ({ test: new SPRT(0.01, 0.05, 0.8, 0.1) })); if (tall(b.box) < 40) continue;
+      s.test.update(rs.length > 2, Math.min(b.conf, ...rs.map(r => r.conf)));
+      if (s.test.done) { this.fired.add(b.id); out.push(found('triple_riding', tr, t, t, s.test.confidence, b.box, { riders: rs.length })); }
+    }
+    this.tidy(t); return out;
+  }
+}
+class NoHelmet extends Rule {
+  /* who to look at now: riders of motorcycles who are not flagged yet */
+  ask(dets, tracks) {
+    const byId = new Map(tracks.map(tr => [tr.id, tr])), out = [];
+    for (const [b, rs] of riders(dets)) if (byId.get(b.id)?.cls === 'motorcycle') for (const r of rs) if (!this.fired.has(r.id)) out.push(r);
+    return out;
+  }
+  /* bare[i]: chance that who[i] has no helmet, or null when the head is too small to judge */
+  update(who, bare, tracks, t) {
+    const out = [], byId = new Map(tracks.map(tr => [tr.id, tr]));
+    who.forEach((r, i) => {
+      const s = this.of(r.id, t, () => ({ test: new SPRT(0.001, 0.05, 0.75, 0.25) })), p = bare[i]; if (p === null || p === undefined) return;
+      s.test.update(p >= 0.5, Math.abs(2 * p - 1) * Math.sqrt(r.conf));
+      if (s.test.done) { this.fired.add(r.id); out.push({ ...found('no_helmet', byId.get(r.id), t, t, s.test.confidence, r.box), cls: 'person' }); }
+    });
+    this.tidy(t); return out;
+  }
+}
+/* one offence, one case: a vehicle that got a new track ID is not flagged again */
+class Cases {
+  constructor() { this.first = new Map(); }
+  add(list) { return list.filter(v => { const k = v.type + v.root; if (!this.first.has(k)) this.first.set(k, v.id); return this.first.get(k) === v.id; }); }
+}
+
+/* ---- number plates: repair to the Indian format, vote over frames, or stay silent ---- */
+const STATES = new Set('AN AP AR AS BR CH CG DD DL DN GA GJ HR HP JK JH KA KL LA LD MP MH MN ML MZ NL OD OR PY PB RJ SK TN TS TG TR UP UK UA WB'.split(' '));
+const DIGIT = { O: '0', Q: '0', D: '0', U: '0', I: '1', L: '1', T: '1', J: '1', Z: '2', S: '5', B: '8', G: '6', A: '4', Y: '7' }, LETTER = { 0: 'O', 1: 'I', 2: 'Z', 5: 'S', 8: 'B', 6: 'G', 4: 'A', 7: 'T' };
+const LAYOUTS = [1, 2].flatMap(d => [0, 1, 2, 3].map(k => 'LL' + 'D'.repeat(d) + 'L'.repeat(k) + 'DDDD')).concat('DDBHDDDDL', 'DDBHDDDDLL');
+const PRIOR = t => t === 'LLDDLLDDDD' ? 1 : t === 'LLDDLDDDD' || t === 'LLDDLLLDDDD' ? 0.9 : 0.75;
+function fit(text, layout) {
+  if (text.length !== layout.length) return null;
+  let out = '', edits = 0, guesses = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], want = layout[i]; let f;
+    if (want === 'B' || want === 'H') f = c === want || want + c === 'B8' || want + c === 'H4' ? want : null;
+    else if (want === 'L') { f = /[A-Z]/.test(c) ? c : LETTER[c]; if (i >= 2 && (f === 'I' || f === 'O')) f = null; }
+    else f = /\d/.test(c) ? c : DIGIT[c];
+    if (!f) return null;
+    edits += f !== c; guesses += f !== c && !(i >= 2 && want === 'D' && (c === 'O' || c === 'I')); out += f;   // no letter O or I there: surely 0 and 1
+  }
+  if (layout[0] === 'L' && (!STATES.has(out.slice(0, 2)) || +out.slice(2, layout[3] === 'D' ? 4 : 3) === 0)) return null;
+  return [out, edits, guesses];
+}
+class PlateVote {
+  constructor(decay = 0.5) { this.decay = decay; this.reads = []; }
+  add(r) { this.reads.push(r || { text: '', conf: 0 }); }
+  verdict(least = 2) {
+    const seen = this.reads.filter(r => r.text), total = seen.reduce((a, r) => a + r.conf, 0) || 1e-9; let best = null;
+    for (const l of LAYOUTS) {
+      const fits = []; for (const r of seen) { const f = fit(r.text, l); if (f && f[1] <= 2) fits.push([f[0], r.conf * this.decay ** f[2] * PRIOR(l)]); }
+      const score = fits.reduce((a, f) => a + f[1], 0); if (fits.length && (!best || score > best.score)) best = { score, l, fits };
+    }
+    if (!best || best.fits.length < least) return null;
+    let plate = '', agree = 1;
+    for (let i = 0; i < best.l.length; i++) {
+      const v = new Map(); for (const [p, w] of best.fits) v.set(p[i], (v.get(p[i]) || 0) + w);
+      let c = null, w = -1, sum = 0; for (const [k, x] of v) { sum += x; if (x > w) { c = k; w = x; } }
+      plate += c; agree = Math.min(agree, w / sum);
+    }
+    return fit(plate, best.l) && best.score / PRIOR(best.l) / total >= 0.7 && agree >= 0.75 ? plate : null;
+  }
+}
+const api = { iou, overlap, inside, assign, ByteTrack, Store, SPRT, Signal, RedLight, WrongWay, Parking, Overspeed, TripleRiding, NoHelmet, Cases, PlateVote, riders, homography, warp, random, normal, lightColour, VEHICLES };
 if (typeof module !== 'undefined') module.exports = api; else root.RW = api;
 })(this);

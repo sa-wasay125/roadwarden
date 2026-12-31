@@ -7,5 +7,6 @@
 !weights/dfine_s.onnx
 !weights/helmet_cls.onnx
 !weights/plate_det.onnx
+!weights/plate_ocr.onnx
 !weights/README.md
 **/__pycache__

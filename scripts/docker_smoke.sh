@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks a built image end to end: starts it locked down, sends a generated video, waits for the result.
-#   bash scripts/docker_smoke.sh [1 if built with OCR=1]
+#   bash scripts/docker_smoke.sh
 set -euo pipefail
-ocr=${1:-0}; img=${IMAGE:-roadwarden}; key=smoke-test-key-0123456789; port=${PORT:-8123}; url=http://127.0.0.1:$port
+img=${IMAGE:-roadwarden}; key=smoke-test-key-0123456789; port=${PORT:-8123}; url=http://127.0.0.1:$port
 tmp=$(mktemp -d); name=rw-smoke-$$
 trap 'docker logs $name 2>&1 | tail -30; docker rm -f $name >/dev/null; rm -rf "$tmp"' EXIT
 
@@ -20,7 +20,5 @@ echo "$r" | grep -q '"status":"done"' && echo "$r" | grep -q '"frames":50' || { 
 c "$url/v1/jobs/$id/verify" | grep -q '"ok":true' || { echo "FAIL: verify"; exit 1; }
 [ "$(docker exec $name id -u)" != 0 ] || { echo "FAIL: runs as root"; exit 1; }
 docker exec $name pip list 2>/dev/null | grep -i ultralytics && { echo "FAIL: AGPL package inside"; exit 1; }
-if [ "$ocr" = 1 ]; then
-  ! docker logs $name 2>&1 | grep -q "plate reading off" || { echo "FAIL: plate reading is off"; exit 1; }
-fi
+! docker logs $name 2>&1 | grep -q "plate reading off" || { echo "FAIL: plate reading is off"; exit 1; }
 echo "OK: image works"

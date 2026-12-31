@@ -11,6 +11,8 @@ GLASS, DARK, LAMP, TAIL = (38, 50, 66), (28, 30, 36), (255, 244, 200), (214, 40,
 CARS = [(222, 226, 232), (58, 120, 196), (196, 62, 56), (70, 76, 88), (236, 178, 60), (76, 148, 116)]
 SHIRTS = [(238, 128, 60), (72, 160, 220), (150, 104, 200)]
 HELMETS = [(245, 245, 245), (40, 44, 54), (205, 50, 50)]
+PAD = 40
+SKIN, HAIR = (196, 142, 104), (38, 28, 24)
 SHAPE = {"car": (200, 420), "motorcycle": (130, 320), "bus": (240, 700), "truck": (230, 620)}  # width, length
 
 
@@ -36,7 +38,7 @@ def _car(d, c):
         d.rounded_rectangle((x, 398, x + 36, 412), 6, fill=TAIL)
 
 
-def _bike(d, c, riders):
+def _bike(d, c, riders, bare=()):
     d.rounded_rectangle((54, 4, 76, 84), 10, fill=DARK)
     d.rounded_rectangle((52, 238, 78, 316), 10, fill=DARK)
     d.rounded_rectangle((46, 66, 84, 280), 18, fill=c)
@@ -52,6 +54,11 @@ def _bike(d, c, riders):
             for x0, x1 in ((28, 20), (102, 110)):
                 d.line((x0, y, x1, 96), fill=_tint(shirt, 0.85), width=18)
         d.ellipse((14, y - 26, 116, y + 28), fill=shirt)
+        if k in bare:  # no helmet: ears, nose and hair
+            d.ellipse((40, y - 12, 90, y + 8), fill=SKIN)
+            d.ellipse((57, y - 30, 73, y - 8), fill=SKIN)
+            d.ellipse((45, y - 24, 85, y + 20), fill=HAIR)
+            continue
         d.ellipse((39, y - 28, 91, y + 24), fill=_tint(HELMETS[k], 0.8))
         d.ellipse((42, y - 26, 88, y + 20), fill=HELMETS[k])
         d.arc((44, y - 26, 86, y + 14), 200, 340, fill=(20, 24, 32), width=8)
@@ -87,18 +94,16 @@ def _truck(d, c):
         d.rounded_rectangle((x, 602, x + 30, 613), 4, fill=TAIL)
 
 
-@lru_cache(maxsize=256)
-def sprite(kind: str, color: int, riders: int, length: int, down: bool) -> np.ndarray:
-    """Premultiplied BGRA picture, `length` px long, with room around it for the shadow."""
+def art(kind: str, color: int, riders: int, down: bool, bare: tuple = ()) -> Image.Image:
+    """RGBA picture at full size, with room around it for the shadow."""
     w, h = SHAPE[kind]
-    pad = 40
-    art = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+    out = Image.new("RGBA", (w + 2 * PAD, h + 2 * PAD), (0, 0, 0, 0))
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d, c = ImageDraw.Draw(layer), CARS[color % len(CARS)]
     if kind == "car":
         _car(d, c)
     elif kind == "motorcycle":
-        _bike(d, c, riders)
+        _bike(d, c, riders, bare)
     elif kind == "bus":
         _bus(d, (206, 74, 60) if color % 2 else (52, 128, 190))
     else:
@@ -106,13 +111,20 @@ def sprite(kind: str, color: int, riders: int, length: int, down: bool) -> np.nd
     if down:
         layer = layer.transpose(Image.ROTATE_180)
     alpha = layer.getchannel("A")
-    shadow = Image.new("L", art.size, 0)
-    shadow.paste(alpha.point(lambda v: v * 110 // 255), (pad + 12, pad + 14))
-    art.putalpha(shadow.filter(ImageFilter.GaussianBlur(11)))
-    art.alpha_composite(layer, (pad, pad))
-    s = length / h
-    art = art.resize((max(1, round(art.width * s)), max(1, round(art.height * s))), Image.LANCZOS)
-    a = np.asarray(art).astype(np.float32)
+    shadow = Image.new("L", out.size, 0)
+    shadow.paste(alpha.point(lambda v: v * 110 // 255), (PAD + 12, PAD + 14))
+    out.putalpha(shadow.filter(ImageFilter.GaussianBlur(11)))
+    out.alpha_composite(layer, (PAD, PAD))
+    return out
+
+
+@lru_cache(maxsize=256)
+def sprite(kind: str, color: int, riders: int, length: int, down: bool) -> np.ndarray:
+    """Premultiplied BGRA picture, `length` px long."""
+    im = art(kind, color, riders, down)
+    s = length / SHAPE[kind][1]
+    im = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32)
     al = a[..., 3:] / 255
     return np.dstack([a[..., 2::-1] * al, al])
 

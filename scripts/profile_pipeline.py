@@ -62,10 +62,10 @@ def main():
     helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device, backend=cfg.backend) if cfg.helmet_model else None
     plates = None
     if cfg.plate_model:
-        from roadwarden.plates import PlateDetector, PlateOCR, PlateReader
+        from roadwarden.plates import PlateDetector, PlateNet, PlateReader
 
         PlateReader.update = timed("plate read (detect + OCR)", PlateReader.update)
-        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), PlateOCR())
+        plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), PlateNet(cfg.ocr_model, cfg.backend))
     scene = load_scene(a.scene)
     t0 = time.perf_counter()
     st = pipeline.run(a.source, scene, cfg, ROOT / "runs/profile", plate_reader=plates, write_video=a.video,

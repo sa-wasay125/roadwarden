@@ -1,4 +1,6 @@
-from roadwarden.plates import PlateRead, PlateVoter, join_lines, repair
+import numpy as np
+import pytest
+from roadwarden.plates import PlateRead, PlateVoter, fit, join_lines, repair
 
 
 def test_repair_valid_plates_untouched():
@@ -95,3 +97,27 @@ def test_without_ocr_plates_are_still_found_for_blurring_but_never_read():
     r.update(0, None, [object()])
     v = r.verdict(1)
     assert calls == [] and r.detector is not None and v.plate is None and v.reason == "plate reading is off"
+
+
+def test_o_and_i_in_a_digit_place_are_not_a_guess():
+    assert fit("GJO1AB1234", "LLDDLLDDDD") == ("GJ01AB1234", 1, 0)
+    assert fit("GJ01AB12B4", "LLDDLLDDDD") == ("GJ01AB1284", 1, 1)  # a B could be a misread 8 or 3: still a guess
+    v = PlateVoter(edit_decay=0.5)
+    for _ in range(3):
+        v.add(PlateRead("GJO1AB1234", 0.9))
+    assert v.verdict().plate == "GJ01AB1234"
+
+
+def test_plate_net_reads_a_drawn_plate_and_drops_reads_with_a_lost_digit():
+    cv2 = pytest.importorskip("cv2")
+    pytest.importorskip("onnxruntime")
+    from roadwarden.plates import PlateNet, PlateReader
+
+    net = PlateNet("weights/plate_ocr.onnx", "onnxruntime")
+    im = np.full((110, 520, 3), 235, np.uint8)
+    cv2.putText(im, "MH12AB1234", (22, 78), cv2.FONT_HERSHEY_DUPLEX, 2.2, (15, 15, 15), 5, cv2.LINE_AA)
+    r = net(im)
+    assert r.text == "MH12AB1234" and r.conf > 0.8
+    assert net(im[:4]) is None
+    assert net.LOST_DIGIT.match("KL84HPZ246") and not net.LOST_DIGIT.match("KL84HP2246")
+    assert PlateReader(None, net).voter_kw == {"edit_decay": 0.5} and PlateReader(None, net, edit_decay=0.7).voter_kw == {"edit_decay": 0.7}

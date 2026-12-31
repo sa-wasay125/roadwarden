@@ -6,7 +6,8 @@ device: cpu
 backend: auto           # auto | openvino | onnxruntime | pytorch (.pt only); auto: OpenVINO when installed
 helmet_model: weights/helmet_cls.onnx # head-crop classifier (scripts/train_helmet_onnx.py); null disables
 plate_model: weights/plate_det.onnx   # plate detector (scripts/train_plates_onnx.py); null disables
-ocr_backend: easyocr
+ocr_backend: platenet  # platenet (reads weights/plate_ocr.onnx) | easyocr (general text, needs the ocr extra) | none
+ocr_model: weights/plate_ocr.onnx
 plate_region: IN
 sprt_alpha: 0.01
 sprt_beta: 0.05

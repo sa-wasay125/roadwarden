@@ -4,136 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoadWarden live demo</title>
-<meta name="description" content="Check helmets and count riders on each motorcycle, in your own browser. No upload.">
+<meta name="description" content="Test every RoadWarden check in your browser: signal jumps, wrong way, speeding, parking, helmets, triple riding and number plates. No upload.">
 <meta property="og:title" content="RoadWarden live demo">
-<meta property="og:description" content="Check helmets and count riders on each motorcycle, in your own browser. No upload.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://raw.githubusercontent.com; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta property="og:description" content="Test every check in your browser: signal jumps, wrong way, speeding, parking, helmets, triple riding and number plates. No upload.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://raw.githubusercontent.com; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <main>
 <header><span class="logo">RoadWarden</span><span><a href="blog/">How it was built</a> &nbsp; <a href="https://github.com/sa-wasay125/roadwarden">Code</a></span></header>
-<nav aria-label="Demos"><a href="./" aria-current="page">Photo: helmets and riders</a><a href="signal/">Video: signal jumps</a></nav>
-<h1>Are they riding by the rules?</h1>
-<p class="lead">Give it a traffic photo. It checks every motorcycle for helmets and for more than two riders. It all runs in this page, so your photo is never uploaded.</p>
+<h1>Catch traffic violations, right in your browser</h1>
+<p class="lead">Run the full test to see all six checks at work, or try your own photo or video. It all runs in this page, so nothing is uploaded.</p>
 <div class="bar" id="bar">
-  <span><input type="file" id="file" accept="image/*"><label class="pick" for="file">Choose a photo</label></span>
-  <button id="sample" type="button">Try a sample car</button>
-  <span id="status" role="status">The first run downloads 28 MB of models.</span>
+  <button id="full" class="main" type="button">Run the full test</button>
+  <span><input type="file" id="file" accept="image/*,video/*"><label class="pick" for="file">Choose a photo or video</label></span>
+  <button id="s-video" type="button">Sample video</button>
+  <button id="s-photo" type="button">Sample photo</button>
 </div>
+<p id="status" role="status">The full test starts at once. Photos and videos first download up to 40 MB of models.</p>
 <div class="view">
-  <div class="stage" id="stage"><canvas id="c" width="768" height="432" role="img" aria-label="Photo with detected vehicles"></canvas></div>
+  <div>
+    <div class="stage" id="stage"><canvas id="c" width="1280" height="720" role="img" aria-label="Traffic with the vehicles that were flagged"></canvas></div>
+    <div class="play" id="player" hidden><button id="play" type="button">Play</button><div class="track"><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position in the video"><div id="strip" aria-hidden="true"></div></div><span id="clock">0:00</span></div>
+  </div>
   <div class="side">
-    <h2>Rule check</h2><div id="rules" aria-live="polite"><p class="dim">Results appear here</p></div>
-    <h2>Needs video</h2>
-    <p class="dim">One photo can't show these. <a href="signal/">Check a clip for signal jumps</a>. The full system also checks:</p>
-    <ul class="video"><li>Wrong way</li><li>Illegal parking</li><li>Speeding</li></ul>
-    <h2>Found</h2><ul id="found"><li><small>Nothing yet</small></li></ul>
+    <section id="p-test"><h2 id="t-head">The full test</h2><ul id="t-list" class="checks"></ul><p class="dim" id="t-note"></p><button id="again" type="button" hidden>Run it with new traffic</button></section>
+    <section id="p-photo" hidden><h2>Checks</h2><div id="cards" aria-live="polite"></div><h2>Found</h2><ul id="found"></ul></section>
+    <section id="p-setup" hidden>
+      <h2>What should it check?</h2>
+      <div class="step" data-k="signal"><label class="opt"><input type="checkbox"> Signal jump</label><button class="plain" type="button">Change</button><div class="body">
+        <p class="dim">Drag the white dots to the ends of the stop line, and the blue dot to the side the traffic comes from.</p>
+        <label class="opt"><input type="radio" name="how" value="set" checked> I'll say when the light changes</label>
+        <label class="opt"><input type="radio" name="how" value="see"> The light is visible in the video</label>
+        <div id="set"><p class="dim">Move the slider to where the light changes, then press its new colour.</p>
+          <div class="lights"><button type="button" data-s="red">Red</button><button type="button" data-s="amber">Amber</button><button type="button" data-s="green">Green</button></div>
+          <span id="marks" class="dim"></span> <button class="plain" id="clear" type="button" hidden>Clear these</button></div>
+        <p id="see" class="dim" hidden>Drag the yellow squares to box the whole light, tightly. It now reads as: <strong id="reads">not lit</strong></p></div></div>
+      <div class="step" data-k="wrong"><label class="opt"><input type="checkbox"> Wrong way</label><button class="plain" type="button">Change</button><div class="body"><p class="dim">Drag the corners around the lane. Then drag the arrow so it points the way traffic should go.</p></div></div>
+      <div class="step" data-k="speed"><label class="opt"><input type="checkbox"> Speeding</label><button class="plain" type="button">Change</button><div class="body"><p class="dim">Put the corners on a rectangle of flat road whose real size you know, such as a lane between two marks.</p>
+        <div class="nums"><label>Side 1 (m)<input id="v-w" type="number" min="1" max="100" step="0.1" value="3.5"></label><label>Side 2 (m)<input id="v-l" type="number" min="1" max="300" step="0.1" value="12"></label><label>Limit (km/h)<input id="v-max" type="number" min="5" max="150" value="50"></label></div></div></div>
+      <div class="step" data-k="parking"><label class="opt"><input type="checkbox"> Illegal parking</label><button class="plain" type="button">Change</button><div class="body"><p class="dim">Drag the corners around the area where nobody may stop.</p><div class="nums"><label>Allowed stop (s)<input id="v-stop" type="number" min="2" max="55" value="20"></label></div></div></div>
+      <div class="step" data-k="riders"><label class="opt"><input type="checkbox"> Helmets and riders</label></div>
+      <div class="step" data-k="plates"><label class="opt"><input type="checkbox"> Number plates</label></div>
+      <p class="dim" id="span" hidden></p>
+      <button id="go" class="main" type="button">Check this video</button>
+    </section>
+    <section id="p-work" hidden><h2>Checking</h2><div id="bar2"><i></i></div><p class="dim" id="eta"></p><button id="stop" type="button">Stop</button></section>
+    <section id="p-done" hidden><h2 id="head"></h2><div id="cases"></div><ul id="tally"></ul><p class="dim" id="warn"></p><button id="edit" type="button">Change the checks</button></section>
   </div>
 </div>
 <div class="note">
-  <p><strong>Treat this as a hint, not a verdict.</strong> One photo can hide a rider or a helmet. On video, RoadWarden follows each vehicle and flags it only after many frames agree, and then a person decides.</p>
-  <p>On photos of Indian traffic it had never seen, the helmet check was right 98% of the time when it gave an answer, and flagged 77% of bare heads. It found 93% of motorcycles and got the rider count right for 74%.</p>
-  <p><small>Models: D-FINE-S and a ConvNeXt-Atto helmet classifier, both Apache-2.0. The helmet model was trained on the EdgeVision Dataset, Gajjar et al. (2026), CC BY 4.0. Runtime: ONNX Runtime Web, MIT. Sample: "car-detection.mp4" by Intel IoT DevKit, CC BY 4.0, one frame.</small></p>
+  <h2>What works where</h2>
+  <table><thead><tr><th scope="col">Check</th><th scope="col">Full test</th><th scope="col">Photo</th><th scope="col">Video</th></tr></thead><tbody>
+    <tr><th scope="row">Signal jump, wrong way, speeding, illegal parking</th><td>Yes</td><td>Needs video</td><td>Yes</td></tr>
+    <tr><th scope="row">No helmet, more than two riders</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    <tr><th scope="row">Number plates (Indian format)</th><td>Not included</td><td>Yes</td><td>Yes</td></tr></tbody></table>
+  <p><strong>The full test uses drawn traffic.</strong> Its vehicle boxes get the kind of errors a detector makes, and the real tracker and rules then decide. It tests the decisions, not how well the models see. Photos and videos use the real models.</p>
+  <p><strong>Treat every result as a hint, not a verdict.</strong> Video needs a camera that stays still, and a person should look at every case. Signal jumps, wrong way, speed and parking are measured on simulated traffic only, <a href="https://github.com/sa-wasay125/roadwarden/blob/main/docs/results/web_demo.md">not yet on real junction video</a>.</p>
+  <p>On photos of Indian traffic it had never seen, the helmet check was right 98% of the time when it gave an answer, and flagged 77% of bare heads. From single photos of 110 real Indian number plates, it read 84 right, 1 wrong, and left 25 unread.</p>
+  <p><small>Models: D-FINE and a ConvNeXt-Atto helmet classifier, Apache-2.0; plate text by fast-plate-ocr, MIT. Trained with the EdgeVision Dataset, Gajjar et al. (2026), and the IURS number-plate dataset, Talaviya et al., both CC BY 4.0. Runtime: ONNX Runtime Web, MIT. Samples: "person-bicycle-car-detection.mp4" by Intel IoT DevKit, CC BY 4.0. In the video a quiet part is cut out, and the stop line and light are pretend. The photo is one frame, enlarged, with an invented number plate.</small></p>
 </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js" integrity="sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8" crossorigin="anonymous"></script>
+<script src="engine.js"></script>
 <script src="detector.js"></script>
-<script>
-const HELMET=.2, BARE=.8, MIN_HEAD=16;                  // between the two: not sure (scripts/helmet_photo_benchmark.py)
-const COLOR={person:'#ffd23f',motorcycle:'#7cc4ff',bicycle:'#7cc4ff',car:'#b9c4d6',bus:'#b9c4d6',truck:'#b9c4d6','traffic light':'#b9c4d6'};
-const SHOW={car:'car or auto'};                         // the model has no class for auto-rickshaws
-const {inter,area}=RWD;
-const $=i=>document.getElementById(i), say=t=>$('status').textContent=t;
-let nets;
-async function load(){
-  if(nets) return nets;
-  RWD.setup(); const b=await RWD.download(['dfine_s.onnx','helmet_cls.onnx'],say); say('Starting the models');
-  return nets=[await RWD.session(b[0]),await RWD.session(b[1])];
-}
-async function detect(img){
-  const [net]=await load(); say('Looking'); await new Promise(r=>setTimeout(r,30));
-  return RWD.detect(net,img,img.width,img.height);
-}
-// Same rules as roadwarden/association.py: every person belongs to at most one two-wheeler, and passers-by are left out.
-function score(p,b){
-  const [px1,py1,px2,py2]=p.box,[x1,y1,x2,y2]=b.box,bw=x2-x1,bh=y2-y1,cx=(px1+px2)/2;
-  if(py2>y2+.15*bh||py2<y1-.2*bh||cx<x1-.05*bw||cx>x2+.05*bw||py2-py1>2.6*bh) return 0;
-  return inter(p.box,[x1-.1*bw,y1-1.2*bh,x2+.1*bw,y2])/(area(p.box)||1);
-}
-function riders(ds){
-  const bikes=ds.filter(d=>d.cls==='motorcycle'||d.cls==='bicycle'); bikes.forEach(b=>b.riders=[]);
-  for(const p of ds.filter(d=>d.cls==='person')){let best=null,s=.45; for(const b of bikes){const v=score(p,b); if(v>s){best=b;s=v}} if(best) best.riders.push(p)}
-  const tall=p=>p.box[3]-p.box[1];                    // small and apart from the riders: someone further away
-  for(const b of bikes){const t=Math.max(...b.riders.map(tall)),big=b.riders.filter(p=>tall(p)>=.5*t);
-    b.riders=b.riders.filter(p=>tall(p)>=.5*t||tall(p)>=.25*t&&big.some(o=>inter(p.box,o.box)/area(p.box)>=.1))}
-  return bikes.filter(b=>b.cls==='motorcycle');
-}
-// The head, as in roadwarden/helmet.py: a square at the top of the person box, scaled to 128 x 128
-function headBox([x1,y1,x2,y2]){const s=Math.max(.3*(y2-y1),.55*(x2-x1)),cx=(x1+x2)/2,t=y1-.08*s; return [cx-s/2,t,cx+s/2,t+s]}
-async function helmets(img,bikes){
-  const [,net]=await load(), M=128, k=document.createElement('canvas'); k.width=img.width; k.height=img.height;
-  const g=k.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0); const {data,width:w,height:h}=g.getImageData(0,0,k.width,k.height);
-  const at=(v,m)=>Math.min(m-1,Math.max(0,v));
-  for(const r of bikes.flatMap(b=>b.riders)){
-    r.head=headBox(r.box); const [x1,y1,x2,y2]=r.head.map(Math.round), fx=(x2-x1)/M, fy=(y2-y1)/M;
-    if(r.head[2]-r.head[0]<MIN_HEAD) continue;
-    const x=new Float32Array(3*M*M);
-    for(let j=0;j<M;j++){const v=Math.min(y2-y1-1,Math.max(0,(j+.5)*fy-.5)),v0=Math.floor(v),b=v-v0,r0=at(y1+v0,h)*w,r1=at(y1+Math.min(v0+1,y2-y1-1),h)*w;
-      for(let i=0;i<M;i++){const u=Math.min(x2-x1-1,Math.max(0,(i+.5)*fx-.5)),u0=Math.floor(u),a=u-u0,c0=at(x1+u0,w),c1=at(x1+Math.min(u0+1,x2-x1-1),w);
-        for(let c=0;c<3;c++) x[c*M*M+j*M+i]=((data[4*(r0+c0)+c]*(1-a)+data[4*(r0+c1)+c]*a)*(1-b)+(data[4*(r1+c0)+c]*(1-a)+data[4*(r1+c1)+c]*a)*b)/255}}
-    const o=await net.run({[net.inputNames[0]]:new ort.Tensor('float32',x,[1,3,M,M])}); r.bare=o[net.outputNames[0]].data[1];
-  }
-}
-const verdict=r=>r.bare===undefined?'small':r.bare>=BARE?'bare':r.bare<=HELMET?'helmet':'unsure';
-const SAY={bare:['no','No helmet'],helmet:['ok','Helmet on'],unsure:['unsure','Helmet: not sure'],small:['unsure','Head too small to check']};
-function card(b,i){
-  const e=document.createElement('div'),t=document.createElement('h3'),u=document.createElement('ul'),n=b.riders.length; t.textContent=`Motorcycle ${i+1}`; e.className='card';
-  const add=(c,s)=>{const x=li(tag(s)); x.className=c; u.append(x); if(c==='no') e.classList.add('bad')};
-  if(!n) add('unsure','No rider seen');
-  [...b.riders].sort((p,q)=>p.box[0]-q.box[0]).forEach((r,k)=>{const [c,s]=SAY[verdict(r)]; add(c,n>1?`Rider ${k+1}: ${s[0].toLowerCase()+s.slice(1)}`:s)});
-  if(n) add(n>2?'no':'ok',n>2?`${n} riders: the limit is 2`:`${n} rider${n>1?'s':''} (limit 2)`);
-  e.append(t,u); return e;
-}
-function li(...n){const e=document.createElement('li'); e.append(...n); return e}
-function tag(t,c){const e=document.createElement('span'); e.textContent=t; if(c) e.className=c; return e}
-function draw(img,ds,bikes){
-  const c=$('c'),g=c.getContext('2d'); c.width=img.width; c.height=img.height; g.drawImage(img,0,0);
-  // line and label size: readable on phones too
-  const u=Math.max(2,img.width/Math.min(420,.62*(c.clientWidth||420))); g.lineWidth=u; g.font=`600 ${u*6.5}px Inter,"Segoe UI",sans-serif`; g.textBaseline='top';
-  const label=(t,x,y,col)=>{const tw=g.measureText(t).width+u*4; x=Math.max(0,Math.min(x,img.width-tw)); y=Math.max(0,y); g.fillStyle=col; g.fillRect(x,y,tw,u*9); g.fillStyle='#06121f'; g.fillText(t,x+u*2,y+u*1.4)};
-  const owned=new Set(bikes.flatMap(b=>b.riders));
-  for(const d of ds){
-    if(owned.has(d)) continue;                       // riders are shown by their head
-    const [x1,y1,x2,y2]=d.box,i=bikes.indexOf(d),n=i<0?0:d.riders.length,col=n>2?'#ff5a5a':COLOR[d.cls];
-    g.strokeStyle=col; g.strokeRect(x1,y1,x2-x1,y2-y1); if(i>=0) label(`${i+1}: ${n} rider${n===1?'':'s'}`,x1,Math.min(y2,img.height-u*9),col);
-  }
-  for(const r of owned){
-    const v=verdict(r),col={bare:'#ff5a5a',helmet:'#4ade80'}[v]||'#ffd23f',[x1,y1,x2,y2]=r.head;
-    g.strokeStyle=col; g.strokeRect(x1,y1,x2-x1,y2-y1); label({bare:'No helmet',helmet:'Helmet'}[v]||'Not sure',x1,y1>u*9?y1-u*9:y2,col);
-  }
-}
-async function run(blob){
-  $('bar').classList.add('busy'); $('sample').disabled=true;
-  try{
-    let img; try{img=await createImageBitmap(blob)}catch{throw Error('that file is not a photo this browser can open')}
-    if(Math.max(img.width,img.height)>1600){const f=1600/Math.max(img.width,img.height); img=await createImageBitmap(img,{resizeWidth:Math.round(img.width*f),resizeHeight:Math.round(img.height*f),resizeQuality:'high'})}
-    draw(img,[],[]);
-    const t0=nets?performance.now():0, ds=await detect(img), bikes=riders(ds), n={}; await helmets(img,bikes);
-    draw(img,ds,bikes); ds.forEach(d=>n[d.cls]=(n[d.cls]||0)+1);
-    $('found').replaceChildren(...Object.entries(n).map(([k,v])=>li(tag(SHOW[k]||k),tag(v)))); if(!ds.length) $('found').append(li(tag('No vehicles or people found')));
-    $('rules').replaceChildren(...bikes.map(card)); if(!bikes.length){const p=tag('No motorcycles in this photo. Helmet and rider checks are only for motorcycles.','dim'); $('rules').append(p)}
-    say(t0?`Done in ${((performance.now()-t0)/1000).toFixed(1)} s, on your device`:'Done, on your device'); window.last=bikes;
-  }catch(e){say('Sorry, '+e.message+'.')}
-  $('bar').classList.remove('busy'); $('sample').disabled=false; $('file').value='';
-}
-$('file').onchange=e=>e.target.files[0]&&run(e.target.files[0]);
-$('sample').onclick=async()=>run(await (await fetch('assets/demo_sample.jpg')).blob());
-const st=$('stage');
-for(const n of ['dragenter','dragover']) st.addEventListener(n,e=>{e.preventDefault();st.classList.add('over')});
-for(const n of ['dragleave','drop']) st.addEventListener(n,e=>{e.preventDefault();st.classList.remove('over')});
-st.addEventListener('drop',e=>e.dataTransfer.files[0]&&!$('sample').disabled&&run(e.dataTransfer.files[0]));
-{const im=new Image; im.onload=()=>draw(im,[],[]); im.src='assets/demo_sample.jpg'}
-</script>
+<script src="test.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

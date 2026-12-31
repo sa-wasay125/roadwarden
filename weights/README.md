@@ -1,14 +1,15 @@
 # Weights
 
-All three models are ONNX files that run on ONNX Runtime or OpenVINO. None of them contains Ultralytics code or weights.
+All four models are ONNX files that run on ONNX Runtime or OpenVINO. None of them contains Ultralytics code or weights.
 
 | File | What | Base | Fine-tuned on | Licence |
 |---|---|---|---|---|
 | `dfine_s.onnx` (21 MB) | Vehicles, people and traffic lights | [D-FINE-S](https://github.com/Peterande/D-FINE) (COCO), Apache-2.0 | not fine-tuned | Apache-2.0 |
 | `helmet_cls.onnx` (6.8 MB) | Helmet / no_helmet for a head crop, 160 px | ConvNeXt-Atto from [timm](https://github.com/huggingface/pytorch-image-models) (ImageNet), Apache-2.0 | EdgeVision (CC BY 4.0) | Apache-2.0 |
 | `plate_det.onnx` (8 MB) | Number plates, 416 px | D-FINE-N (COCO), Apache-2.0 | IURS NPDS (CC BY 4.0) | Apache-2.0 |
+| `plate_ocr.onnx` (3.3 MB) | Text on a plate crop, 128 x 64 px | `cct-xs-v2-global-model` from [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) | not fine-tuned | MIT ([text](plate_ocr.LICENSE)) |
 
-The files store weights as 16-bit numbers to halve their size. Confidence scores are rescaled so that 0.25 is the normal cut-off, as in the rest of the code.
+The first three files store weights as 16-bit numbers to halve their size. Confidence scores are rescaled so that 0.25 is the normal cut-off, as in the rest of the code.
 
 ## dfine_s.onnx
 
@@ -47,3 +48,9 @@ Plate Dataset (IURS) - NPDS*. Mendeley Data, V1. doi:10.17632/sxrnr7hwtk.1. CC B
 photo, near-duplicates merged, one upright copy per photo kept, converted from COCO format.
 
 Reproduce: `python scripts/download_npds.py && python scripts/prepare_plate_data.py && python scripts/train_plates_onnx.py`.
+
+## plate_ocr.onnx
+
+On 110 real Indian plates, one photo each: 84 right, 1 wrong, 25 unread ([report](../docs/results/plate_real.md)). It has room for
+10 characters, so 11-character plates are left unread, and readings that look like they lost a digit are thrown away.
+RoadWarden only adds four metadata fields to the original file. The authors don't list the training photos.

@@ -1,4 +1,4 @@
-"""Plate reading benchmark: synthetic plates with known text, degraded like video, read by EasyOCR.
+"""Plate reading benchmark: synthetic plates with known text, degraded like video, read by a real text reader.
 
 Each simulated vehicle is seen in 8 frames while it approaches (plate text 10 -> 34 px tall), with its
 own camera blur and angle. Three ways of turning those frames into one plate are compared:
@@ -24,7 +24,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from roadwarden.plates import STATE_CODES, PlateOCR, PlateRead, PlateVoter, clean, repair
+from roadwarden.plates import STATE_CODES, PlateNet, PlateOCR, PlateRead, PlateVoter, clean, repair
 
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = [p for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -32,6 +32,7 @@ FONTS = [p for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
                      "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"] if Path(p).exists()]
 COMMON = ["MH", "DL", "KA", "GJ", "TN", "UP", "RJ", "HR", "TS", "KL", "WB", "MP", "PB", "AP", "BR"]
 SIZE_ORDER = ["< 14 px", "14-20 px", "20-28 px", ">= 28 px"]
+READERS = {"platenet": "PlateNet (fast-plate-ocr cct-xs-v2, MIT)", "easyocr": "EasyOCR (Apache-2.0), allowlist A-Z0-9"}
 LET = "ABCDEFGHJKLMNPRSTUVWXYZ"  # series letters avoid I and O on real plates
 
 
@@ -93,15 +94,18 @@ def degrade(img: np.ndarray, text_px: float, blur: float, angle: float, r: rando
     return cv2.imdecode(enc, cv2.IMREAD_COLOR)
 
 
-def collect(vehicles: int, frames: int, seed: int, threads: int) -> list[dict]:
+def collect(vehicles: int, frames: int, seed: int, threads: int, reader: str = "platenet") -> list[dict]:
     """OCR every frame of every simulated vehicle once; cached, since OCR is the slow part."""
-    cache = ROOT / f"data/plate_ocr_cache/seed{seed}_n{vehicles}_f{frames}.json"
+    cache = ROOT / f"data/plate_ocr_cache/{'' if reader == 'easyocr' else reader + '_'}seed{seed}_n{vehicles}_f{frames}.json"
     if cache.exists():
         return json.loads(cache.read_text())
-    import torch
+    if reader == "easyocr":
+        import torch
 
-    torch.set_num_threads(threads)
-    ocr = PlateOCR()
+        torch.set_num_threads(threads)
+        ocr = PlateOCR()
+    else:
+        ocr = PlateNet(str(ROOT / "weights/plate_ocr.onnx"))
     r = random.Random(seed)
     out, t0 = [], time.time()
     for v in range(vehicles):
@@ -206,14 +210,15 @@ def main():
     ap.add_argument("--dev-seed", type=int, default=7, help="seed used to tune the voter")
     ap.add_argument("--tune", action="store_true", help="tune thresholds on the dev seed first")
     ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--reader", choices=["platenet", "easyocr"], default="platenet")
     a = ap.parse_args()
-    params = {}
+    params = PlateNet.voter if a.reader == "platenet" else {}
     if a.tune:
-        params = tune(collect(a.vehicles, a.frames, a.dev_seed, a.threads))
-    data = collect(a.vehicles, a.frames, a.seed, a.threads)
+        params = tune(collect(a.vehicles, a.frames, a.dev_seed, a.threads, a.reader))
+    data = collect(a.vehicles, a.frames, a.seed, a.threads, a.reader)
     res = evaluate(data, **params)
     res.update(vehicles=len(data), frames_per_vehicle=a.frames, seed=a.seed, voter=params or "defaults",
-               ocr="EasyOCR (Apache-2.0), allowlist A-Z0-9")
+               ocr=READERS[a.reader])
     n = len(data)
     out = ROOT / "docs/results/plate_ocr"
     out.with_suffix(".json").write_text(json.dumps(res, indent=1))
@@ -226,8 +231,8 @@ def main():
 {n} simulated vehicles (held-out seed {a.seed}; voter thresholds tuned on seed {a.dev_seed}), each seen in
 {a.frames} frames while approaching: plate text grows from 10 to 34 px tall, with per-vehicle blur and tilt,
 motion blur, noise and JPEG compression. 40% are two-row motorcycle plates. Plates are rendered with free
-fonts (DejaVu, Liberation) and read by EasyOCR, so this tests the **reading and voting logic**; accuracy on
-real plates is measured on labelled clips.
+fonts (DejaVu, Liberation) and read by {READERS[a.reader]}, so this tests the **reading and voting logic**.
+Real plates: [plate_real.md](plate_real.md).
 
 ## One plate per vehicle, from {a.frames} frames
 

@@ -1,0 +1,91 @@
+{
+ "rules": {
+  "wrong_way": {
+   "25 fps": {
+    "tp": 50,
+    "fp": 0,
+    "fn": 0
+   },
+   "8.3 fps": {
+    "tp": 49,
+    "fp": 0,
+    "fn": 1
+   }
+  },
+  "illegal_parking": {
+   "25 fps": {
+    "tp": 54,
+    "fp": 0,
+    "fn": 0
+   },
+   "8.3 fps": {
+    "tp": 51,
+    "fp": 0,
+    "fn": 3
+   }
+  },
+  "triple_riding": {
+   "25 fps": {
+    "tp": 94,
+    "fp": 1,
+    "fn": 0
+   },
+   "8.3 fps": {
+    "tp": 89,
+    "fp": 4,
+    "fn": 5
+   }
+  },
+  "red_light": {
+   "25 fps": {
+    "tp": 40,
+    "fp": 0,
+    "fn": 0
+   },
+   "8.3 fps": {
+    "tp": 40,
+    "fp": 0,
+    "fn": 0
+   }
+  },
+  "no_helmet": {
+   "25 fps": {
+    "tp": 154,
+    "fp": 10,
+    "fn": 6
+   },
+   "8.3 fps": {
+    "tp": 130,
+    "fp": 6,
+    "fn": 30
+   }
+  },
+  "overspeed": {
+   "25 fps": {
+    "n": 150,
+    "err": 250.7416653277717,
+    "covered": 139,
+    "tp": 99,
+    "fp": 0,
+    "fn": 5,
+    "missed_max": 57.1
+   },
+   "8.3 fps": {
+    "n": 150,
+    "err": 317.83060973072236,
+    "covered": 132,
+    "tp": 99,
+    "fp": 0,
+    "fn": 5,
+    "missed_max": 57.1
+   }
+  }
+ },
+ "full_test": {
+  "runs": 600,
+  "perfect": 599,
+  "caught": 4200,
+  "of": 4200,
+  "wrong": 1
+ }
+}

@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .onnx_models import OnnxModel
+
 STATE_CODES = frozenset(
     "AN AP AR AS BR CH CG DD DL DN GA GJ HR HP JK JH KA KL LA LD MP MH MN ML MZ NL OD OR PY PB RJ "
     "SK TN TS TG TR UP UK UA WB".split()
@@ -43,11 +45,13 @@ def clean(text: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", text.upper())
 
 
-def fit(text: str, tpl: str) -> tuple[str, int] | None:
-    """Fit cleaned text to one layout by swapping look-alike glyphs; None if it cannot fit."""
+def fit(text: str, tpl: str) -> tuple[str, int, int] | None:
+    """Fit cleaned text to one layout by swapping look-alike glyphs: (plate, swaps, how many were guesses), or None.
+
+    Past the state code the letters O and I do not exist, so there they can only be 0 and 1: swapping them is no guess."""
     if len(text) != len(tpl):
         return None
-    out, edits = [], 0
+    out, edits, guesses = [], 0, 0
     for i, (ch, want) in enumerate(zip(text, tpl)):
         if want in "BH":  # the literal "BH" of the Bharat series
             fixed = want if ch == want or (want, ch) in {("B", "8"), ("H", "4")} else None
@@ -60,13 +64,14 @@ def fit(text: str, tpl: str) -> tuple[str, int] | None:
         if fixed is None:
             return None
         edits += fixed != ch
+        guesses += fixed != ch and not (i >= 2 and want == "D" and ch in SERIES_BANNED)
         out.append(fixed)
     plate = "".join(out)
     if not tpl.startswith("DD"):
         district = plate[2:2 + tpl.count("D", 2, 4)]
         if plate[:2] not in STATE_CODES or int(district) == 0:  # no district is numbered 0
             return None
-    return plate, edits
+    return plate, edits, guesses
 
 
 def repair(text: str, max_edits: int = 2) -> tuple[str | None, int]:
@@ -83,7 +88,7 @@ def repair(text: str, max_edits: int = 2) -> tuple[str | None, int]:
         key = (-(0.85 ** f[1]) * LAYOUT_PRIOR[tpl], f[1])  # likelihood of the swaps times layout prior
         if best is None or key < best[0]:
             best = (key, f)
-    return best[1] if best else (None, -1)
+    return best[1][:2] if best else (None, -1)
 
 
 @dataclass
@@ -155,7 +160,7 @@ class PlateVoter:
             for t, w in seen:
                 f = fit(t, tpl)
                 if f and f[1] <= self.max_edits:
-                    fits.append((f[0], w * self.edit_decay ** f[1] * LAYOUT_PRIOR[tpl]))
+                    fits.append((f[0], w * self.edit_decay ** f[2] * LAYOUT_PRIOR[tpl]))
             if fits:
                 score = sum(w for _, w in fits)
                 if best is None or score > best[0]:
@@ -187,7 +192,7 @@ class PlateVoter:
 
 
 class PlateOCR:
-    """EasyOCR (Apache-2.0) restricted to A-Z0-9, on an upscaled grey plate crop."""
+    """EasyOCR (Apache-2.0) restricted to A-Z0-9, on an upscaled grey plate crop. Optional: PlateNet reads real plates far better."""
 
     def __init__(self, gpu: bool = False):
         import easyocr
@@ -206,6 +211,33 @@ class PlateOCR:
         res = self.reader.readtext(grey, allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", detail=1,
                                    paragraph=False)
         return join_lines(res)
+
+
+class PlateNet(OnnxModel):
+    """fast-plate-ocr (MIT): a small network trained on number plates. Reads one- and two-row plates in one go.
+
+    It has room for 10 characters. On an 11-character plate, or a badly squeezed one, it drops a digit, and format
+    repair could then turn a letter into the missing digit. So a read that looks like a plate with three final digits
+    is thrown away. Its letters are reliable, so a look-alike swap counts for less than it does with EasyOCR."""
+
+    exact = True
+    voter = {"edit_decay": 0.5}  # tuned on seed 7 of scripts/plate_ocr_benchmark.py
+    LOST_DIGIT = re.compile(r"^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{3}$")
+
+    def __call__(self, crop: np.ndarray) -> PlateRead | None:
+        import cv2
+
+        if crop is None or crop.size == 0 or min(crop.shape[:2]) < 8:
+            return None
+        if crop.ndim == 2:
+            crop = cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR)
+        x = cv2.resize(crop, (128, 64), interpolation=cv2.INTER_LINEAR)[:, :, ::-1]
+        p = self.run(np.ascontiguousarray(x)[None])[0][0]
+        raw = "".join(self.names[int(i)] for i in p.argmax(1)).rstrip("_")
+        text = raw.replace("_", "")
+        if not text or self.LOST_DIGIT.match(text):
+            return None
+        return PlateRead(text, float(np.exp(np.log(p.max(1)[:len(raw)]).mean())))
 
 
 class PlateDetector:
@@ -253,7 +285,7 @@ class PlateReader:
     def __init__(self, detector, ocr, every: int = 3, budget: int = 2, min_box_h: float = 40, **voter_kw):
         self.detector, self.ocr = detector, ocr
         self.every, self.budget, self.min_box_h = every, budget, min_box_h
-        self.voter_kw = voter_kw
+        self.voter_kw = {**getattr(ocr, "voter", {}), **voter_kw}
         self.voters: dict[int, PlateVoter] = {}
 
     def reset(self) -> None:

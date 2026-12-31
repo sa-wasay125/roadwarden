@@ -42,7 +42,9 @@ So I grouped every copy with its original before splitting. I did the same for h
 
 A wrong plate is worse than no plate, because it blames someone who wasn't there.
 
-RoadWarden reads a plate in many frames and compares the readings. If they disagree, it says *unread* and leaves it to a person. On 300 computer-drawn plates, the usual approach of trusting the most confident frame got **48%** of vehicles wrong. Voting and abstaining got **3%** wrong, and still read more plates correctly.
+RoadWarden reads a plate in many frames and compares the readings. If they disagree, it says *unread* and leaves it to a person. On 300 computer-drawn plates, the usual approach of trusting the most confident frame got **65** vehicles wrong. Voting and abstaining got **none** wrong. The price is that it reads a few less: 71% of plates correctly, against 76%.
+
+Real plates are harder. On 110 real Indian plates, with only one photo of each, it read 84 right, 1 wrong, and left 25 unread.
 
 ## A second opinion that isn't allowed to decide
 
@@ -68,6 +70,6 @@ The tool that will measure real video is ready. Next I need to record and label 
 
 ## Try it
 
-- **[Check a photo for helmets](https://sa-wasay125.github.io/roadwarden/)** or **[a clip for signal jumps](https://sa-wasay125.github.io/roadwarden/signal/)**, in your browser. Nothing is uploaded.
+- **[Test every feature in your browser](https://sa-wasay125.github.io/roadwarden/)**: run the full test, or give it a photo or video. Nothing is uploaded.
 - **[Read the code](https://github.com/sa-wasay125/roadwarden)**.
 - **[Test your own rules](https://github.com/sa-wasay125/roadwarden/tree/main/dataset)** on the same 36 minutes of traffic. I'd like to see someone beat it.

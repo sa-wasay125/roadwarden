@@ -56,7 +56,7 @@ output could stand up to review.
   cases only (confidence 0.5–0.8) → confirm, reject, or escalate to a human
 
 ### 4. Number-plate recognition
-- **Custom-trained** plate detector + OCR (EasyOCR / PaddleOCR)
+- **Custom-trained** plate detector + OCR (fast-plate-ocr)
 - Multi-frame, per-character confidence voting
 - Indian plate grammar (standard + BH series), state-code validation,
   position-aware character correction (O↔0, I↔1, …)

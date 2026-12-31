@@ -81,13 +81,15 @@ def _models(cfg):
         helmet = HelmetClassifier(cfg.helmet_model, device=cfg.device, backend=cfg.backend)
     plates = None
     if cfg.plate_model and Path(cfg.plate_model).exists():
-        from .plates import PlateDetector, PlateOCR, PlateReader
+        from .plates import PlateDetector, PlateNet, PlateOCR, PlateReader
 
         ocr = None
-        if cfg.ocr_backend == "easyocr" and importlib.util.find_spec("easyocr"):
+        if cfg.ocr_backend == "platenet" and Path(cfg.ocr_model).exists():
+            ocr = PlateNet(cfg.ocr_model, cfg.backend if cfg.backend != "pytorch" else "auto")
+        elif cfg.ocr_backend == "easyocr" and importlib.util.find_spec("easyocr"):
             ocr = PlateOCR()
         else:
-            print('plate reading off: plates are only blurred (to read them: pip install "roadwarden[ocr]", ocr_backend: easyocr)')
+            print("plate reading off: plates are only blurred (to read them: ocr_backend: platenet, with weights/plate_ocr.onnx)")
         plates = PlateReader(PlateDetector(cfg.plate_model, device=cfg.device, backend=cfg.backend), ocr)
     elif cfg.plate_model:
         print(f"plate reading and plate blurring off: model not found: {cfg.plate_model}")
@@ -247,7 +249,7 @@ def main(argv=None):
     r = sub.add_parser("run", help="detect, track and flag violations")
     r.add_argument("--helmet-model", help="helmet classifier weights (enables the no-helmet rule)")
     r.add_argument("--no-evidence", action="store_true", help="skip evidence clips and the ledger")
-    r.add_argument("--plate-model", help="plate detector weights (enables plate reading; needs easyocr)")
+    r.add_argument("--plate-model", help="plate detector weights (enables plate reading)")
     r.add_argument("--second-opinion", action="store_true",
                    help="ask a local vision-language model about candidates after the run (4 GB download, slow on CPU)")
     r.add_argument("--source", required=True)

@@ -1,0 +1,15 @@
+{
+ "plates": 110,
+ "readers": {
+  "platenet": {
+   "right": 84,
+   "wrong": 1,
+   "unread": 25
+  },
+  "easyocr": {
+   "right": 29,
+   "wrong": 13,
+   "unread": 68
+  }
+ }
+}

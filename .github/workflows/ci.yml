@@ -24,12 +24,9 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        ocr: ["0", "1"]
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: docker build --build-arg OCR=${{ matrix.ocr }} -t roadwarden .
+        run: docker build -t roadwarden .
       - name: Send it a video, locked down as in docker-compose.yml
-        run: bash scripts/docker_smoke.sh ${{ matrix.ocr }}
+        run: bash scripts/docker_smoke.sh

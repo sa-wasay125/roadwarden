@@ -212,11 +212,11 @@ def evidence():
 def plates():
     def f(im, d):
         text(d, (160, 130), "A wrong plate fines an innocent person", 60, bold=True)
-        for y, name, v, col in ((330, "Most confident frame", 48.3, RED), (560, "RoadWarden, voting across frames", 3.0, GREEN)):
+        for y, name, v, col in ((330, "Most confident frame", 21.7, RED), (560, "RoadWarden, voting across frames", 0, GREEN)):
             text(d, (160, y), name, 38, DIM)
-            d.rounded_rectangle((160, y + 66, 160 + int(1400 * v / 50), y + 146), 6, fill=col)
-            text(d, (184 + int(1400 * v / 50), y + 76), f"{v:g}%", 48, bold=True)
-        text(d, (160, 830), "Vehicles given a wrong plate. When frames disagree, RoadWarden says \"unread\"\nand a person looks. 300 vehicles, computer-drawn plates.", 36, DIM)
+            d.rounded_rectangle((160, y + 66, 160 + int(1400 * v / 25) + 4, y + 146), 6, fill=col)
+            text(d, (184 + int(1400 * v / 25), y + 76), f"{v:g}%", 48, bold=True)
+        text(d, (160, 830), "Vehicles given a wrong plate. When frames disagree, RoadWarden says \"unread\"\n(29% here) and a person looks. 300 vehicles, computer-drawn plates.", 36, DIM)
     yield from hold(card(f), 6)
 
 

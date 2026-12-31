@@ -6,7 +6,7 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-177%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-180%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
   <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-orange">
 </p>
@@ -42,9 +42,13 @@ A car that <b>stops at the line</b> raises no alarm. A car <b>2.1 s into the red
 The evidence meter is the sequential test that makes each decision. Reproduce with <code>python scripts/render_demo_gif.py</code>.
 </sub></p>
 
-**[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it checks every
-motorcycle for helmets and for more than two riders. Or [give it a clip](https://sa-wasay125.github.io/roadwarden/signal/), mark the
-stop line, and it finds who jumped the red light. The models run on your own device, so nothing is uploaded.
+### [▶ Test every feature in your browser](https://sa-wasay125.github.io/roadwarden/)
+
+- **Full test, one click:** drawn traffic with seven violations; watch all six checks catch them live.
+- **Your photo:** helmets, more than two riders, and number plates.
+- **Your video:** signal jumps, wrong way, speeding, illegal parking, helmets, riders and number plates.
+
+The models run on your own device, so nothing is uploaded. [What the demo can and can't do](docs/results/web_demo.md).
 
 **[🎥 Watch the one-minute video and read how it was built](https://sa-wasay125.github.io/roadwarden/blog/)** · **[📦 Test your own rules on the open dataset](dataset/README.md)**
 
@@ -73,7 +77,7 @@ Most student and hackathon violation detectors share three weaknesses. RoadWarde
 | **False alarms** from jittery boxes, pedestrians counted as riders | Kalman-smoothed trajectories, hysteresis line crossing, one-owner rider assignment, and a **sequential statistical test** before anything is flagged | ✅ built |
 | **Unproven accuracy**: F1 on a few dozen images | Held-out simulated benchmarks with a baseline ablation now; **event-level benchmark on real video** with per-violation 95% confidence intervals and false alarms per camera-hour | ✅ simulated<br>🔨 real video: needs clips |
 | **Weak evidence**: a screenshot anyone can edit | Pre/post-roll H.264 clips + a **SHA-256 hash-chained ledger**: one command shows whether anything was altered | ✅ built |
-| **Guessed plates** | Plate detector + OCR + Indian plate grammar, voted across frames; abstains as unread when frames disagree: **3% wrong plates vs 48%** for best-frame OCR | ✅ built |
+| **Guessed plates** | Plate detector + OCR + Indian plate grammar, voted across frames; abstains as unread when frames disagree: **0 of 300 wrong plates vs 65** for best-frame OCR (simulated) | ✅ built |
 
 ## 🚦 Six violations
 
@@ -112,10 +116,10 @@ make the plate **unread**, and it goes to a human.
 
 <p align="center"><img src="docs/assets/plate_ocr.png" alt="Plate reading: correct, wrong and unread per method" width="90%"></p>
 
-On a held-out synthetic benchmark (300 vehicles × 8 frames, real OCR), **3.0% of vehicles got a wrong plate,
-vs. 48.3%** for the usual "most confident frame" approach, while reading more plates correctly
-(60.7% vs 51.7%). Thresholds were tuned on a separate seed
-([report](docs/results/plate_ocr.md)). Plates here are rendered, so real-camera accuracy comes from the labelled clips.
+On a held-out synthetic benchmark (300 vehicles × 8 frames, real OCR), **no vehicle got a wrong plate,
+vs. 21.7%** with the usual "most confident frame" approach. The price is more unread plates: it read 71.3% correctly, against 76.3%.
+Thresholds were tuned on a separate seed ([report](docs/results/plate_ocr.md)). These plates are rendered. On **110 real Indian
+plates**, from one photo each, it read 84 right and 1 wrong, and left 25 unread ([report](docs/results/plate_real.md)).
 
 **A second pair of eyes for triple riding (optional).** Detectors often miss a child or a third person squeezed onto a bike.
 With `--second-opinion`, a small vision-language model (Qwen3-VL-2B) looks at the best pictures of each motorcycle after the
@@ -152,8 +156,8 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 ```bash
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[onnx,fast,ocr,api,ui,dev]"
-pytest -q                                    # 177 tests
+pip install -e ".[onnx,fast,api,ui,dev]"
+pytest -q                                    # 180 tests
 ```
 
 | Command | What it does |
@@ -171,7 +175,7 @@ pytest -q                                    # 177 tests
 | `python scripts/ablation.py` | Reproduces the ablation and error analysis (about 4 minutes) |
 | `roadwarden check-labels data/clips/` | Validates label files before they reach the benchmark |
 
-All three models come with the repo in `weights/` (36 MB), so there is nothing else to download except EasyOCR's reader on first use.
+All four models come with the repo in `weights/` (40 MB), so there is nothing else to download.
 
 ### 🐳 Web API and Docker
 
@@ -193,7 +197,6 @@ This starts the API at `http://127.0.0.1:8000/docs` and the control room at `htt
 - **An uploaded video is deleted when its run ends.** Only blurred evidence stays.
 - **The API cannot approve a case**, on purpose: a person does that in the control room.
 - The container has a read-only file system, no root and no extra Linux privileges, and only your own computer can reach it.
-- Plate reading adds PyTorch, so the image leaves it out by default: build with `--build-arg OCR=1` to include it.
 
 Without Docker: `ROADWARDEN_API_KEY=... roadwarden serve`.
 
@@ -373,7 +376,7 @@ benchmark reports results by camera angle, time of day and weather.
 
 ```
 roadwarden/
-├── detector.py       D-FINE + tracking → plain Detection objects · onnx_models.py: runs the three models
+├── detector.py       D-FINE + tracking → plain Detection objects · onnx_models.py: runs the models
 ├── bytetrack.py      Own implementation of ByteTrack, written from the paper
 ├── api.py            Web API: job queue, evidence downloads
 ├── tracks.py         Kalman filter on the ground point · class voting · track lifecycle
@@ -393,7 +396,7 @@ roadwarden/
 ├── pipeline.py · video.py · overlay.py · config.py · geometry.py · cli.py
 └── rules/            red_light · wrong_way · triple_riding · parking · overspeed · no_helmet · baseline (naive, for ablation)
 configs/              Scene and runtime configs
-docs/                 Recording guide, benchmark results, and the website: photo check, signal-jump check (engine.js), blog
+docs/                 Recording guide, benchmark results, and the website: demo (engine.js: all rules, detector.js: models, test.js: full test), blog
 dataset/              Open benchmark: simulated junction traffic + scorer
 scripts/              Reproducible benchmarks and figures
 tests/                Unit + end-to-end tests
@@ -410,7 +413,7 @@ tests/                Unit + end-to-end tests
 - [x] **Days 4–5 (tools):** [Recording guide](docs/RECORDING_GUIDE.md) · [label format](docs/templates/annotation_example.yaml) · offline labelling tool · label checker
 - [ ] **Days 4–5 (field work):** Record and label 40+ clips of Indian junctions (day / night / rain)
 - [x] **Days 6–7 (helmet):** Helmet classifier: **96.2%** on held-out photos, per-rider sequential test, simulated benchmark
-- [x] **Days 6–7 (plates):** Plate detector (AP@0.5 0.942), OCR with grammar repair, per-vehicle vote that abstains: 3% wrong plates vs 48%
+- [x] **Days 6–7 (plates):** Plate detector (AP@0.5 0.942), OCR with grammar repair, per-vehicle vote that abstains: 0 of 300 wrong plates vs 65
 - [x] **Days 8–9:** Evidence clips, hash-chained ledger + `verify`, privacy blur, CPU speed-up with OpenVINO
 - [x] **Day 10:** Streamlit control room: review queue, evidence viewer, analytics, audit, CSV export
 - [x] **Days 11–13:** Event-level scorer + `benchmark` command, ablation study, error analysis (false alarms 22 → 1 on a busy simulated junction)
@@ -455,7 +458,8 @@ for the dataset is recorded with permission and anonymised.
 - **Day 1 tracking clip:** Intel IoT DevKit [sample-videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0, modified.
 - **Helmet training data:** EdgeVision Dataset, Gajjar et al. (2026), Mendeley Data, [doi:10.17632/j82bnw7gsr.1](https://doi.org/10.17632/j82bnw7gsr.1), CC BY 4.0, cropped and resized.
 - **Plate training data:** IURS Indian Number Plate Dataset (NPDS), Talaviya et al., Mendeley Data, [doi:10.17632/sxrnr7hwtk.1](https://doi.org/10.17632/sxrnr7hwtk.1), CC BY 4.0, re-split and converted.
-- **OCR:** [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0.
+- **Plate text** (`weights/plate_ocr.onnx`): `cct-xs-v2-global-model` from [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr), MIT ([licence text](weights/plate_ocr.LICENSE)), not changed. [EasyOCR](https://github.com/JaidedAI/EasyOCR), Apache-2.0, is an optional alternative.
+- **Web demo samples:** made from the Intel IoT DevKit [sample-videos](https://github.com/intel-iot-devkit/sample-videos), CC BY 4.0. The number plate in the sample photo is invented. The demo runs on ONNX Runtime Web, MIT.
 - **Control room (optional):** [Streamlit](https://github.com/streamlit/streamlit), Apache-2.0.
 - **Second opinion (optional):** [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) and [Transformers](https://github.com/huggingface/transformers), both Apache-2.0. The model is downloaded, not included here.
 - **Triple-riding test labels** (`scripts/data/edgevision_riders.csv`): derived from the EdgeVision boxes, checked and corrected by eye, CC BY 4.0.
