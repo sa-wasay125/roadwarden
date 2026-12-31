@@ -8,20 +8,20 @@ Real photos of Indian traffic ([EdgeVision](https://data.mendeley.com/datasets/j
 
 | System | Triple riding found | False alarms |
 |---|---|---|
-| Rider counter alone | 7 of 20 (35%) | 9 of 50 |
+| Rider counter alone | 7 of 20 (35%) | 6 of 50 |
 | VLM alone | 16 of 20 (80%) | 10 of 50 |
-| Counter + second opinion | 16 of 20 (80%) | 14 of 50 |
+| Counter + second opinion | 16 of 20 (80%) | 12 of 50 |
 
 Recall gain from the second opinion: 95% CI +25% to +65%. The detector found no motorcycle at all in 3 of 70 photos; the VLM is never asked about those, and 2 of them were real triple riding.
 
-The VLM disagreed with 4 of the counter's 9 false alarms and with 0 of its 7 correct finds. Reviewers see that note; no case is removed because of it.
+The VLM disagreed with 2 of the counter's 6 false alarms and with 0 of its 7 correct finds. Reviewers see that note; no case is removed because of it.
 
 Smaller pictures (the same crops shrunk, as on a distant camera), VLM alone:
 
 | Height of bike + riders | Found | False alarms |
 |---|---|---|
-| 120 px | 15 of 20 | 5 of 50 |
-| 80 px | 10 of 20 | 2 of 50 |
+| 120 px | 15 of 20 | 4 of 50 |
+| 80 px | 11 of 20 | 3 of 50 |
 
 ## Helmets
 

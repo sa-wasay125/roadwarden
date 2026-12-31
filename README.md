@@ -6,7 +6,7 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-172%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-177%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
   <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-orange">
 </p>
@@ -43,7 +43,8 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
 </sub></p>
 
 **[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it checks every
-motorcycle for helmets and for more than two riders. The models run on your own device, so the photo is never uploaded.
+motorcycle for helmets and for more than two riders. Or [give it a clip](https://sa-wasay125.github.io/roadwarden/signal/), mark the
+stop line, and it finds who jumped the red light. The models run on your own device, so nothing is uploaded.
 
 **[🎥 Watch the one-minute video and read how it was built](https://sa-wasay125.github.io/roadwarden/blog/)** · **[📦 Test your own rules on the open dataset](dataset/README.md)**
 
@@ -120,7 +121,7 @@ vs. 48.3%** for the usual "most confident frame" approach, while reading more pl
 With `--second-opinion`, a small vision-language model (Qwen3-VL-2B) looks at the best pictures of each motorcycle after the
 run. It can **suggest** a case the rules missed or **disagree** with one they found, but it never approves or removes anything. It
 runs on your own computer, so no picture is sent anywhere. On 70 held-out photos it raised triple riding found
-**from 7 to 16 of 20**, while false alarms went from 9 to 14 of 50, so reviewers also have more to reject. It did not help
+**from 7 to 16 of 20**, while false alarms went from 6 to 12 of 50, so reviewers also have more to reject. It did not help
 with helmets, so it is off there ([report](docs/results/second_opinion.md)).
 
 **Evidence that shows tampering.** Each violation gets an H.264 clip (3 s before to 3 s after) and a snapshot. Their
@@ -152,7 +153,7 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[onnx,fast,ocr,api,ui,dev]"
-pytest -q                                    # 172 tests
+pytest -q                                    # 177 tests
 ```
 
 | Command | What it does |
@@ -392,7 +393,7 @@ roadwarden/
 ├── pipeline.py · video.py · overlay.py · config.py · geometry.py · cli.py
 └── rules/            red_light · wrong_way · triple_riding · parking · overspeed · no_helmet · baseline (naive, for ablation)
 configs/              Scene and runtime configs
-docs/                 Recording guide, label templates, benchmark results
+docs/                 Recording guide, benchmark results, and the website: photo check, signal-jump check (engine.js), blog
 dataset/              Open benchmark: simulated junction traffic + scorer
 scripts/              Reproducible benchmarks and figures
 tests/                Unit + end-to-end tests

@@ -8,53 +8,12 @@
 <meta property="og:title" content="RoadWarden live demo">
 <meta property="og:description" content="Check helmets and count riders on each motorcycle, in your own browser. No upload.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://raw.githubusercontent.com; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'">
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#121c31;--line:#26344f;--ink:#eaf1fb;--dim:#a3b4cc;--sky:#7cc4ff;--red:#ff5a5a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif}
-main{max-width:1080px;margin:0 auto;padding:28px 20px 56px}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:36px}
-.logo{font-weight:800;font-size:20px;letter-spacing:-.01em}
-a{color:var(--sky)}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;max-width:17em;text-wrap:balance}
-.lead{color:var(--dim);max-width:60ch;margin:0 0 24px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
-button,.pick{font:inherit;font-weight:600;border-radius:8px;padding:11px 18px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-.pick{background:var(--sky);border-color:var(--sky);color:#06121f}
-.pick:hover,button:hover{filter:brightness(1.1)}
-button:disabled,.busy .pick{opacity:.55;pointer-events:none}
-input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-:focus-visible,input:focus-visible+.pick{outline:3px solid #fff;outline-offset:2px}
-#status{color:var(--dim);min-height:1.5em}
-.view{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}
-.stage{background:#0f182b;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:220px}
-.stage.over{border-color:var(--sky)}
-canvas{display:block;width:100%;height:auto}
-.side h2{font-size:16px;margin:0 0 8px}
-ul{list-style:none;margin:0 0 20px;padding:0}
-#found li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:7px 0}
-.dim{color:var(--dim);font-size:15px;line-height:1.45;margin:0 0 10px}
-.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;margin-bottom:12px}
-.card.bad{border-color:var(--red)}
-.card h3{font-size:16px;margin:0 0 6px}
-.card ul{margin:0}
-.card li{display:flex;gap:9px;padding:4px 0;line-height:1.4}
-.card li::before{flex:none;width:1.1em;font-weight:800;text-align:center}
-.ok::before{content:"✓";color:#4ade80}
-.no{color:#ff8a8a;font-weight:700}.no::before{content:"✕";color:var(--red)}
-.unsure{color:#ffd23f}.unsure::before{content:"?"}
-#rules{margin-bottom:22px}
-.video{display:flex;flex-wrap:wrap;gap:6px}
-.video li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-size:14px;color:var(--dim)}
-.note{border-top:1px solid var(--line);margin-top:36px;padding-top:20px;color:var(--dim);max-width:70ch}
-.note strong{color:var(--ink)}
-small{color:var(--dim)}
-@media(max-width:760px){.view{grid-template-columns:minmax(0,1fr)}}
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <main>
 <header><span class="logo">RoadWarden</span><span><a href="blog/">How it was built</a> &nbsp; <a href="https://github.com/sa-wasay125/roadwarden">Code</a></span></header>
+<nav aria-label="Demos"><a href="./" aria-current="page">Photo: helmets and riders</a><a href="signal/">Video: signal jumps</a></nav>
 <h1>Are they riding by the rules?</h1>
 <p class="lead">Give it a traffic photo. It checks every motorcycle for helmets and for more than two riders. It all runs in this page, so your photo is never uploaded.</p>
 <div class="bar" id="bar">
@@ -67,8 +26,8 @@ small{color:var(--dim)}
   <div class="side">
     <h2>Rule check</h2><div id="rules" aria-live="polite"><p class="dim">Results appear here</p></div>
     <h2>Needs video</h2>
-    <p class="dim">One photo can't show these. The full system checks them on video:</p>
-    <ul class="video"><li>Red light</li><li>Wrong way</li><li>Illegal parking</li><li>Speeding</li></ul>
+    <p class="dim">One photo can't show these. <a href="signal/">Check a clip for signal jumps</a>. The full system also checks:</p>
+    <ul class="video"><li>Wrong way</li><li>Illegal parking</li><li>Speeding</li></ul>
     <h2>Found</h2><ul id="found"><li><small>Nothing yet</small></li></ul>
   </div>
 </div>
@@ -79,50 +38,22 @@ small{color:var(--dim)}
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js" integrity="sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8" crossorigin="anonymous"></script>
+<script src="detector.js"></script>
 <script>
-const W='https://raw.githubusercontent.com/sa-wasay125/roadwarden/main/weights/', MODELS=[['dfine_s.onnx',21514527],['helmet_cls.onnx',6843412]], N=640, CONF=.25;
 const HELMET=.2, BARE=.8, MIN_HEAD=16;                  // between the two: not sure (scripts/helmet_photo_benchmark.py)
-const NAMES={0:'person',1:'bicycle',2:'car',3:'motorcycle',5:'bus',7:'truck',9:'traffic light'};
 const COLOR={person:'#ffd23f',motorcycle:'#7cc4ff',bicycle:'#7cc4ff',car:'#b9c4d6',bus:'#b9c4d6',truck:'#b9c4d6','traffic light':'#b9c4d6'};
 const SHOW={car:'car or auto'};                         // the model has no class for auto-rickshaws
-const POWER=Math.log(.25)/Math.log(.6);               // raw 0.60 reads as 0.25, as in onnx_models.py
+const {inter,area}=RWD;
 const $=i=>document.getElementById(i), say=t=>$('status').textContent=t;
 let nets;
-
 async function load(){
   if(nets) return nets;
-  if(!window.ort) throw Error('the model runtime could not be downloaded');
-  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'; ort.env.wasm.numThreads=1;
-  const all=MODELS.reduce((a,m)=>a+m[1],0), made=[]; let got=0;
-  for(const [f] of MODELS){
-    const r=await fetch(W+f); if(!r.ok) throw Error('the model could not be downloaded ('+r.status+')');
-    const rd=r.body.getReader(), parts=[]; let n=0,o=0;
-    for(;;){const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; got+=value.length; say(`Downloading the models: ${Math.min(100,Math.round(100*got/all))}%`)}
-    const buf=new Uint8Array(n); for(const p of parts){buf.set(p,o); o+=p.length}
-    made.push(await ort.InferenceSession.create(buf,{executionProviders:['wasm']}));
-  }
-  return nets=made;
+  RWD.setup(); const b=await RWD.download(['dfine_s.onnx','helmet_cls.onnx'],say); say('Starting the models');
+  return nets=[await RWD.session(b[0]),await RWD.session(b[1])];
 }
-const area=b=>Math.max(0,b[2]-b[0])*Math.max(0,b[3]-b[1]);
-const inter=(a,b)=>area([Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.min(a[3],b[3])]);
-const iou=(a,b)=>{const i=inter(a,b);return i/(area(a)+area(b)-i||1)};
-
 async function detect(img){
-  const w=img.width,h=img.height,[s]=await load(); say('Looking');
-  await new Promise(r=>setTimeout(r,30));
-  const k=document.createElement('canvas'); k.width=k.height=N; const g=k.getContext('2d',{willReadFrequently:true});
-  g.imageSmoothingQuality='medium'; g.drawImage(img,0,0,N,N);
-  const px=g.getImageData(0,0,N,N).data, x=new Float32Array(3*N*N);
-  for(let i=0;i<N*N;i++) for(let c=0;c<3;c++) x[c*N*N+i]=px[4*i+c]/255;
-  const out=await s.run({images:new ort.Tensor('float32',x,[1,3,N,N])}), L=out.logits.data, B=out.boxes.data, C=out.logits.dims[2], all=[];
-  for(let q=0;q<out.logits.dims[1];q++){
-    let best=-1,v=-1e9; for(const c in NAMES) if(L[q*C+ +c]>v){v=L[q*C+ +c];best=c}
-    const conf=(1/(1+Math.exp(-v)))**POWER; if(conf<CONF) continue;
-    const [cx,cy,bw,bh]=B.slice(q*4,q*4+4);
-    all.push({cls:NAMES[best],conf,box:[Math.max(0,(cx-bw/2)*w),Math.max(0,(cy-bh/2)*h),Math.min(w,(cx+bw/2)*w),Math.min(h,(cy+bh/2)*h)]});
-  }
-  const keep=[]; for(const d of all.sort((a,b)=>b.conf-a.conf)) if(!keep.some(o=>o.cls===d.cls&&iou(o.box,d.box)>.85)) keep.push(d);
-  return keep;
+  const [net]=await load(); say('Looking'); await new Promise(r=>setTimeout(r,30));
+  return RWD.detect(net,img,img.width,img.height);
 }
 // Same rules as roadwarden/association.py: every person belongs to at most one two-wheeler, and passers-by are left out.
 function score(p,b){

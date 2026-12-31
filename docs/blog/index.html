@@ -59,7 +59,7 @@ li{margin:8px 0}
 <p>RoadWarden reads a plate in many frames and compares the readings. If they disagree, it says <em>unread</em> and leaves it to a person. On 300 computer-drawn plates, the usual approach of trusting the most confident frame got <strong>48%</strong> of vehicles wrong. Voting and abstaining got <strong>3%</strong> wrong, and still read more plates correctly.</p>
 <h2>A second opinion that isn't allowed to decide</h2>
 <p>Detectors miss a child squeezed between two adults. So I added a small vision-language model that looks at each motorcycle again and can suggest a case.</p>
-<p>On 70 held-out photos, triple riding found went from 7 to <strong>16 of 20</strong>. False alarms went up as well, from 9 to 14 of 50. That is acceptable only because a person reviews everything. I tried the same trick on helmets and it made things slightly worse, so it is switched off there.</p>
+<p>On 70 held-out photos, triple riding found went from 7 to <strong>16 of 20</strong>. False alarms went up as well, from 6 to 12 of 50. That is acceptable only because a person reviews everything. I tried the same trick on helmets and it made things slightly worse, so it is switched off there.</p>
 <h2>Choosing parts you can actually give away</h2>
 <p>My first version used a popular detector whose licence (AGPL) puts conditions on anyone who builds on it. I replaced it with one that has a permissive licence. It turned out to be better too: on 150 photos neither had seen, motorcycles found went from 76% to <strong>93%</strong>.</p>
 <p>It wasn't free. The new one is slower, about 17 frames per second against 24 to 29 on the same machine.</p>
@@ -73,7 +73,7 @@ li{margin:8px 0}
 <p>The tool that will measure real video is ready. Next I need to record and label clips.</p>
 <h2>Try it</h2>
 <ul>
-<li><strong><a href="https://sa-wasay125.github.io/roadwarden/">Try the detector in your browser</a></strong>. Your photo never leaves your device.</li>
+<li><strong><a href="https://sa-wasay125.github.io/roadwarden/">Check a photo for helmets</a></strong> or <strong><a href="https://sa-wasay125.github.io/roadwarden/signal/">a clip for signal jumps</a></strong>, in your browser. Nothing is uploaded.</li>
 <li><strong><a href="https://github.com/sa-wasay125/roadwarden">Read the code</a></strong>.</li>
 <li><strong><a href="https://github.com/sa-wasay125/roadwarden/tree/main/dataset">Test your own rules</a></strong> on the same 36 minutes of traffic. I'd like to see someone beat it.</li>
 </ul>

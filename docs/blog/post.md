@@ -48,7 +48,7 @@ RoadWarden reads a plate in many frames and compares the readings. If they disag
 
 Detectors miss a child squeezed between two adults. So I added a small vision-language model that looks at each motorcycle again and can suggest a case.
 
-On 70 held-out photos, triple riding found went from 7 to **16 of 20**. False alarms went up as well, from 9 to 14 of 50. That is acceptable only because a person reviews everything. I tried the same trick on helmets and it made things slightly worse, so it is switched off there.
+On 70 held-out photos, triple riding found went from 7 to **16 of 20**. False alarms went up as well, from 6 to 12 of 50. That is acceptable only because a person reviews everything. I tried the same trick on helmets and it made things slightly worse, so it is switched off there.
 
 ## Choosing parts you can actually give away
 
@@ -68,6 +68,6 @@ The tool that will measure real video is ready. Next I need to record and label 
 
 ## Try it
 
-- **[Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**. Your photo never leaves your device.
+- **[Check a photo for helmets](https://sa-wasay125.github.io/roadwarden/)** or **[a clip for signal jumps](https://sa-wasay125.github.io/roadwarden/signal/)**, in your browser. Nothing is uploaded.
 - **[Read the code](https://github.com/sa-wasay125/roadwarden)**.
 - **[Test your own rules](https://github.com/sa-wasay125/roadwarden/tree/main/dataset)** on the same 36 minutes of traffic. I'd like to see someone beat it.

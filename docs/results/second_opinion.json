@@ -3,7 +3,7 @@
   "Rider counter alone": {
    "found": 7,
    "of": 20,
-   "false_alarms": 9,
+   "false_alarms": 6,
    "of_legal": 50
   },
   "VLM alone": {
@@ -15,7 +15,7 @@
   "Counter + second opinion": {
    "found": 16,
    "of": 20,
-   "false_alarms": 14,
+   "false_alarms": 12,
    "of_legal": 50
   }
  },
@@ -27,13 +27,13 @@
   "z120": {
    "found": 15,
    "of": 20,
-   "false_alarms": 5,
+   "false_alarms": 4,
    "of_legal": 50
   },
   "z80": {
-   "found": 10,
+   "found": 11,
    "of": 20,
-   "false_alarms": 2,
+   "false_alarms": 3,
    "of_legal": 50
   }
  },
@@ -54,5 +54,5 @@
  "no_bike_found": 3,
  "missed_undetected": 2,
  "counter_right_vlm_disagrees": 0,
- "counter_wrong_vlm_disagrees": 4
+ "counter_wrong_vlm_disagrees": 2
 }
