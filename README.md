@@ -42,8 +42,8 @@ A car that <b>stops at the line</b> raises no alarm. A car <b>2.1 s into the red
 The evidence meter is the sequential test that makes each decision. Reproduce with <code>python scripts/render_demo_gif.py</code>.
 </sub></p>
 
-**[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it counts the riders on each motorcycle.
-It checks each rider for a helmet and counts the riders. The models run on your own device, so the photo is never uploaded.
+**[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it checks every
+motorcycle for helmets and for more than two riders. The models run on your own device, so the photo is never uploaded.
 
 **[🎥 Watch the one-minute video and read how it was built](https://sa-wasay125.github.io/roadwarden/blog/)** · **[📦 Test your own rules on the open dataset](dataset/README.md)**
 
