@@ -1,0 +1,92 @@
+{
+ "val": {
+  "photos": 315,
+  "counts": {
+   "no_helmet": {
+    "heads": 331,
+    "said_no_helmet": 249,
+    "said_helmet": 11,
+    "not_sure": 11,
+    "not_checked": 60
+   },
+   "helmet": {
+    "heads": 203,
+    "said_no_helmet": 4,
+    "said_helmet": 165,
+    "not_sure": 9,
+    "not_checked": 25
+   }
+  },
+  "limits": [
+   0.2,
+   0.8
+  ],
+  "rates": {
+   "right_when_answered": [
+    0.965034965034965,
+    0.9473654031868662,
+    0.9809535120461486
+   ],
+   "bare_heads_flagged": [
+    0.7522658610271903,
+    0.7038096013902466,
+    0.7993920972644377
+   ],
+   "helmets_wrongly_flagged": [
+    0.019704433497536946,
+    0.004565691158156911,
+    0.04081632653061224
+   ],
+   "flags_that_are_right": [
+    0.9841897233201581,
+    0.9669090950695631,
+    0.9963510261292711
+   ]
+  }
+ },
+ "test": {
+  "photos": 200,
+  "counts": {
+   "no_helmet": {
+    "heads": 266,
+    "said_no_helmet": 205,
+    "said_helmet": 4,
+    "not_sure": 9,
+    "not_checked": 48
+   },
+   "helmet": {
+    "heads": 134,
+    "said_no_helmet": 3,
+    "said_helmet": 106,
+    "not_sure": 6,
+    "not_checked": 19
+   }
+  },
+  "limits": [
+   0.2,
+   0.8
+  ],
+  "rates": {
+   "right_when_answered": [
+    0.9779874213836478,
+    0.9607843137254902,
+    0.9910727493660186
+   ],
+   "bare_heads_flagged": [
+    0.7706766917293233,
+    0.7189672257939769,
+    0.8274728603887905
+   ],
+   "helmets_wrongly_flagged": [
+    0.022388059701492536,
+    0.0,
+    0.05111062169645096
+   ],
+   "flags_that_are_right": [
+    0.9855769230769231,
+    0.9670316711590297,
+    1.0
+   ]
+  }
+ }
+}

@@ -46,4 +46,19 @@ def assign_riders(dets: list[Detection], min_score: float = 0.45) -> dict[int, l
                 best, best_s = b, s
         if best is not None:
             out[best.track_id].append(p)
-    return out
+    return {k: drop_background(v) for k, v in out.items()}
+
+
+def drop_background(riders: list[Detection], small: float = 0.5, tiny: float = 0.25, touch: float = 0.1) -> list[Detection]:
+    """Leave out people who are only behind the bike in the picture.
+
+    Everyone on one bike is about equally far from the camera. Somebody under half the height of the tallest rider is
+    a child or a half-hidden pillion if they overlap a full-size rider, and otherwise a passer-by further away.
+    Limits chosen on the development photos: scripts/detector_benchmark.py --split dev."""
+    if len(riders) < 2:
+        return riders
+    height = lambda d: d.box[3] - d.box[1]  # noqa: E731
+    top = max(map(height, riders))
+    big = [d for d in riders if height(d) >= small * top]
+    return [d for d in riders if height(d) >= small * top or height(d) >= tiny * top
+            and any(intersection_over_first(d.box, o.box) >= touch for o in big)]

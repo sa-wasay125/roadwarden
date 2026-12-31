@@ -191,3 +191,12 @@ signal: {source: roi, roi: [0.1, 0.1, 0.05, 0.1]}
     assert s.lanes[0].polygon[2] == (1920, 1080)
     assert s.signal.roi == pytest.approx((192, 108, 96, 108))
     assert s.to_pixels(10, 10) is s  # idempotent once in pixels
+
+
+def test_people_further_away_are_not_riders():
+    bike = Detection(1, "motorcycle", (100, 200, 300, 330), 0.9)
+    rider = Detection(2, "person", (150, 100, 230, 300), 0.9)
+    child = Detection(3, "person", (215, 160, 260, 240), 0.6)  # small, but pressed against the rider
+    far = Detection(4, "person", (262, 170, 300, 250), 0.6)  # the same size, standing apart
+    speck = Detection(5, "person", (160, 185, 175, 205), 0.4)  # behind the rider, much too small
+    assert {d.track_id for d in assign_riders([bike, rider, child, far, speck])[1]} == {2, 3}

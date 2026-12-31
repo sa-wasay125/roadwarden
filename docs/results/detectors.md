@@ -4,8 +4,8 @@ Photos: [EdgeVision](https://data.mendeley.com/datasets/j82bnw7gsr/1), CC BY 4.0
 
 | Detector | Motorcycles found | Right number of riders | Heads covered | Heads covered (privacy search) | ms / photo |
 |---|---|---|---|---|---|
-| `yolo26n.pt` | 76.4% (70%–82%) | 55.8% (49%–63%) | 93.3% (90%–96%) | 95.7% (92%–98%) | 56 |
-| `dfine_s.onnx` | 93.3% (89%–97%) | 71.2% (64%–78%) | 96.0% (93%–98%) | 98.0% (95%–100%) | 54 |
+| `yolo26n.pt` | 76.4% (70%–82%) | 58.2% (51%–65%) | 93.3% (90%–96%) | 95.7% (92%–98%) | 26 |
+| `dfine_s.onnx` | 93.3% (89%–97%) | 74.0% (68%–80%) | 96.0% (93%–98%) | 98.0% (95%–100%) | 31 |
 
 - **Right number of riders** counts a missed motorcycle as wrong.
 - **Heads covered** is what face blurring depends on: a head outside every detected person stays visible.

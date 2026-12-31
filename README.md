@@ -6,7 +6,7 @@
   <a href="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sa-wasay125/roadwarden/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Runs on CPU" src="https://img.shields.io/badge/runs%20on-CPU-22c55e">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-171%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-172%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/code-MIT-blue">
   <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-orange">
 </p>
@@ -43,7 +43,7 @@ The evidence meter is the sequential test that makes each decision. Reproduce wi
 </sub></p>
 
 **[▶ Try the detector in your browser](https://sa-wasay125.github.io/roadwarden/)**: give it a traffic photo and it counts the riders on each motorcycle.
-The model runs on your own device, so the photo is never uploaded.
+It checks each rider for a helmet and counts the riders. The models run on your own device, so the photo is never uploaded.
 
 **[🎥 Watch the one-minute video and read how it was built](https://sa-wasay125.github.io/roadwarden/blog/)** · **[📦 Test your own rules on the open dataset](dataset/README.md)**
 
@@ -152,7 +152,7 @@ confidence. A reviewer approves it, rejects it with a reason, or reopens it.
 git clone https://github.com/sa-wasay125/roadwarden && cd roadwarden
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[onnx,fast,ocr,api,ui,dev]"
-pytest -q                                    # 171 tests
+pytest -q                                    # 172 tests
 ```
 
 | Command | What it does |
@@ -277,7 +277,7 @@ Neither detector was trained on these photos. The model size was chosen on separ
 | 150 held-out photos, 208 motorcycles | YOLO26n (before) | **D-FINE-S (now)** |
 |---|---|---|
 | Motorcycles found | 76.4% | **93.3%** (89–97%) |
-| Right number of riders | 55.8% | **71.2%** (64–78%) |
+| Right number of riders | 58.2% | **74.0%** (68–80%) |
 | Heads covered by the privacy search | 95.7% | **98.0%** (95–100%) |
 
 These are street-level photos, not an elevated junction camera ([report](docs/results/detectors.md)).
@@ -298,6 +298,10 @@ appears in both training and test. Crops are randomly off-centred to match how t
 
 All 15 errors were inspected: 2 broken dataset labels, 3 overlapping heads, 7 tiny or blurred heads, 3 real
 mistakes ([error analysis](docs/results/helmet_errors.md)). They still count as errors in the 96.2%.
+
+**On whole photos**, where it must first find the rider, the check is right **97.8%** of the time when it gives an answer
+and flags 77% of bare heads; most of the rest are riders it could not find
+([report](docs/results/helmet_photo.md)). [Try it on your own photo](https://sa-wasay125.github.io/roadwarden/).
 
 **The decision.** Only people *riding a motorcycle* are judged, and evidence builds per rider. The benchmark below
 uses a simulated classifier whose mistakes stick to a rider (a dark cap looks like a helmet in every frame), to find
