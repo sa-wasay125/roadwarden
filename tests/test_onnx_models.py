@@ -25,7 +25,9 @@ def street():
 
 
 @pytest.mark.parametrize("name,cls", [("dfine_s.onnx", "motorcycle"), ("plate_det.onnx", "plate")])
-def test_detectors(name, cls, street):
+def test_detectors(name, cls, street, monkeypatch):
+    # Full precision: some processors default to 16-bit maths, which moves borderline scores by up to about 0.2
+    monkeypatch.setattr(OnnxDetector, "exact", True)
     res = []
     for e in ENGINES:
         m = OnnxDetector(str(W / name), e)
@@ -34,11 +36,12 @@ def test_detectors(name, cls, street):
         assert all(0 <= b[0] < b[2] <= 854 and 0 <= b[1] < b[3] <= 480 and 0.05 <= p <= 1 for _, b, p in d)
         assert [p for *_, p in d] == sorted((p for *_, p in d), reverse=True)
         assert {n for n, *_ in m(street, 0.01, {cls})} <= {cls}
-        res.append(m(street, 0.3))
-    if len(res) == 2:
-        assert len(res[0]) == len(res[1])
-        for a, b in zip(*res):
-            assert a[0] == b[0] and np.allclose(a[1], b[1], atol=4)
+        res.append(d)
+    if len(res) == 2:  # whatever one engine clearly sees, the other sees in the same place
+        for one, other in (res, res[::-1]):
+            for n, b, p in one:
+                if p >= 0.3:
+                    assert any(n == n2 and np.allclose(b, b2, atol=4) and abs(p - p2) < 0.1 for n2, b2, p2 in other)
 
 
 def test_helmet_classifier_gives_probabilities():
