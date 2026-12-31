@@ -38,7 +38,7 @@
 
 <p align="center"><sub>
 The real engine on simulated traffic with noisy detections. A bike carrying <b>three riders</b> is confirmed on green.
-A car that <b>stops at the line</b> raises no alarm. A car <b>2.4 s into the red</b> is confirmed at 0.99.
+A car that <b>stops at the line</b> raises no alarm. A car <b>2.1 s into the red</b> is confirmed at 0.99.
 The evidence meter is the sequential test that makes each decision. Reproduce with <code>python scripts/render_demo_gif.py</code>.
 </sub></p>
 

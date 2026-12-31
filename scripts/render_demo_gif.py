@@ -16,122 +16,149 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 from roadwarden.config import Scene, SignalCfg, StopLine  # noqa: E402
-from roadwarden.overlay import LABELS, draw_tracks  # noqa: E402
 from roadwarden.pipeline import Engine  # noqa: E402
 from roadwarden.rules import RedLightRule, TripleRidingRule  # noqa: E402
 from roadwarden.sim import Agent, Episode, H, W, detections, path  # noqa: E402
+from sprites import stamp  # noqa: E402
 
-FPS, DUR, OUT_W = 25.0, 10.0, 800
-SIGNAL = [(0, 2.5, "green"), (2.5, 4.0, "amber"), (4.0, 100, "red")]
+FPS, DUR, OUT_W = 25.0, 9.0, 800
+SIGNAL = [(0, 3.6, "green"), (3.6, 4.3, "amber"), (4.3, 100, "red")]
 BGR = {"green": (90, 200, 60), "amber": (40, 190, 255), "red": (70, 70, 255)}
-CAR_COLORS = [(200, 160, 90), (90, 120, 230)]
-
+CAR_COLORS = [4, 1]  # which paint in sprites.CARS
+PLAIN = {"red_light": "Jumped the red light", "triple_riding": "3 riders on one bike"}
 
 LINE = 470.0  # stop line; traffic comes DOWN the frame towards the camera, so a box's bottom is the front bumper
 
 
 def scene() -> Scene:
-    return Scene(name="demo", stop_line=StopLine((200, LINE), (1080, LINE), (640, 100), 6.0),
+    return Scene(name="demo", stop_line=StopLine((420, LINE), (1080, LINE), (640, 100), 6.0),
                  signal=SignalCfg(source="schedule", schedule=SIGNAL, smooth_frames=1), normalized=False)
 
 
 def _down(x, v, t_cross, extra=0.0):
-    return path((t_cross - (LINE + 90) / v, x, -90.0 + extra), (t_cross + (H + 90 - LINE) / v, x, H + 90.0 + extra))
+    return path((t_cross - (LINE + 90) / v, x, -90.0 + extra), (t_cross + (H + 340 - LINE) / v, x, H + 340.0 + extra))
 
 
 def episode(rng) -> Episode:
     # car 1 brakes to a stop with its front bumper 4 px before the line (must NOT fire)
-    x, v, stop_y, t_stop, brake = 470, 170, LINE - 4, 6.0, 2.0
+    x, v, stop_y, t_stop, brake = 530, 170, LINE - 4, 6.0, 2.0
     y_b = stop_y - v * brake / 2
     wps = [(t_stop - brake - (y_b + 90) / v, x, -90), (t_stop - brake, x, y_b)]
     wps += [(t_stop - brake + brake * k / 5, x, y_b + (v * brake * k / 5 - v * (brake * k / 5) ** 2 / (2 * brake)))
             for k in range(1, 6)]
     wps.append((DUR + 1, x, stop_y))
-    stopper = Agent(1, "car", 96, 74, path(*wps), conf=0.85)
-    jumper = Agent(2, "car", 96, 74, _down(800, 150, 6.4), conf=0.85)  # crosses 2.4 s into the red
-    bp = _down(610, 150, 2.4)  # bike with 3 riders, crosses on green
-    agents = [stopper, jumper, Agent(3, "motorcycle", 44, 64, bp, conf=0.8)]
+    stopper = Agent(1, "car", 88, 185, path(*wps), conf=0.85)
+    jumper = Agent(2, "car", 88, 185, _down(970, 130, 6.4), conf=0.85)  # crosses 2.1 s into the red
+    bp = _down(750, 150, 3.5)  # bike with 3 riders, crosses on green
+    agents = [stopper, jumper, Agent(3, "motorcycle", 61, 150, bp, conf=0.8),
+              Agent(4, "bus", 110, 320, _down(530, 170, 1.0), conf=0.85)]  # passes on green (must NOT fire)
     for k, dx in enumerate((-11, 0, 11)):
         def rp(t, dx=dx):
             g = bp(t)
-            return None if g is None else (g[0] + dx, g[1] - 12)
-        agents.append(Agent(13 + k, "person", 28, 82, rp, conf=0.8))
+            return None if g is None else (g[0] + dx, g[1] - 24)
+        agents.append(Agent(13 + k, "person", 28, 110, rp, conf=0.8))
     return Episode("demo", agents, DUR)
 
 
+def font(size, bold=False):
+    style = "Bold" if bold else "Regular"
+    for f in (f"/usr/share/fonts/opentype/inter/Inter-{style}.otf",
+              f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf"):
+        if Path(f).exists():
+            return ImageFont.truetype(f, size)
+    return ImageFont.load_default(size)
+
+
+def write(img, items):
+    """Draw smooth text: items are (x, y, text, size, bold, BGR colour, anchor)."""
+    im = Image.fromarray(img[:, :, ::-1])
+    d = ImageDraw.Draw(im)
+    for x, y, s, size, bold, col, anchor in items:
+        d.text((x, y), s, font=font(size, bold), fill=col[::-1], anchor=anchor)
+    img[:] = np.asarray(im)[:, :, ::-1]
+
+
+def panel(img, x1, y1, x2, y2, col, r=12):
+    cv2.rectangle(img, (x1 + r, y1), (x2 - r, y2), col, -1)
+    cv2.rectangle(img, (x1, y1 + r), (x2, y2 - r), col, -1)
+    for x in (x1 + r, x2 - r):
+        for y in (y1 + r, y2 - r):
+            cv2.circle(img, (x, y), r, col, -1, cv2.LINE_AA)
+
+
+def asphalt(h, w, seed=1) -> np.ndarray:
+    noise = np.random.default_rng(seed).normal(0, 2.2, (h, w, 1))
+    return np.clip(np.array([66, 61, 57]) + noise, 0, 255).astype(np.uint8)
+
+
 def background() -> np.ndarray:
-    img = np.zeros((H, W, 3), np.uint8)
-    img[:] = (38, 34, 32)
-    grad = np.linspace(0, 18, H, dtype=np.float32)[:, None, None]
-    img[:] = np.clip(img.astype(np.float32) + grad, 0, 255).astype(np.uint8)
-    cv2.rectangle(img, (0, 0), (190, H), (52, 60, 56), -1)  # pavements
-    cv2.rectangle(img, (1090, 0), (W, H), (52, 60, 56), -1)
-    for x in (200, 1080):
-        cv2.line(img, (x, 0), (x, H), (200, 200, 200), 3)
-    for x in (420, 640, 860):  # lane dashes
-        for y in range(0, H, 60):
-            if not (LINE - 30 < y < LINE + 80):
-                cv2.line(img, (x, y), (x, y + 30), (170, 170, 170), 3)
-    for x in range(215, 1075, 44):  # zebra crossing just beyond the stop line
-        cv2.rectangle(img, (x, int(LINE) + 18), (x + 24, int(LINE) + 72), (150, 150, 150), -1)
+    img = asphalt(H, W)
+    for x1, x2, kerb in ((0, 406, 406), (1094, W, 1086)):
+        cv2.rectangle(img, (x1, 0), (x2, H), (92, 128, 96), -1)  # grass
+        cv2.rectangle(img, (kerb, 0), (kerb + 8, H), (176, 180, 182), -1)
+    for x in (640, 860):  # lane dashes
+        for y in range(0, H, 80):
+            if not (LINE - 60 < y < LINE + 90):
+                cv2.rectangle(img, (x - 3, y), (x + 3, y + 40), (205, 210, 212), -1)
+    for x in range(428, 1080, 44):  # zebra crossing just beyond the stop line
+        cv2.rectangle(img, (x, int(LINE) + 22), (x + 24, int(LINE) + 92), (205, 210, 212), -1)
     return img
 
 
 def draw_vehicle(img, a: Agent, g, color):
-    gx, gy = g
-    if a.cls == "car":
-        x1, y1, x2, y2 = int(gx - a.w / 2 + 6), int(gy - a.h), int(gx + a.w / 2 - 6), int(gy)
-        cv2.rectangle(img, (x1, y1), (x2, y2), color, -1, cv2.LINE_AA)
-        cv2.rectangle(img, (x1 + 10, y2 - 26), (x2 - 10, y2 - 10), (70, 60, 50), -1)  # windscreen (front)
-    elif a.cls == "motorcycle":  # seen from above: body, handlebar at the front, three riders in a row
-        cv2.rectangle(img, (int(gx - 11), int(gy - a.h)), (int(gx + 11), int(gy)), (150, 150, 150), -1, cv2.LINE_AA)
-        cv2.line(img, (int(gx - 22), int(gy - 10)), (int(gx + 22), int(gy - 10)), (210, 210, 210), 4, cv2.LINE_AA)
-        for dy in (22, 39, 56):
-            cv2.ellipse(img, (int(gx), int(gy - dy)), (15, 9), 0, 0, 360, (90, 130, 190), -1, cv2.LINE_AA)
-            cv2.circle(img, (int(gx), int(gy - dy)), 7, (40, 50, 70), -1, cv2.LINE_AA)
-    # people are drawn as part of their bike
+    """Traffic comes down the frame, so g is the middle of the front bumper."""
+    if a.cls != "person":  # people are drawn as part of their bike
+        stamp(img, a.cls, g[0], g[1], a.h, color=color, riders=3, down=True)
 
 
-def signal_head(img, state, since):
-    x, y = 1150, 40
-    cv2.rectangle(img, (x, y), (x + 64, y + 180), (25, 25, 25), -1)
+def outline(img, a: Agent, g, col):
+    x1, y1, x2, y2 = int(g[0] - a.w / 2 - 14), int(g[1] - a.h - 12), int(g[0] + a.w / 2 + 14), int(g[1] + 12)
+    for x, sx in ((x1, 1), (x2, -1)):
+        for y, sy in ((y1, 1), (y2, -1)):
+            cv2.line(img, (x, y), (x + 26 * sx, y), col, 5, cv2.LINE_AA)
+            cv2.line(img, (x, y), (x, y + 26 * sy), col, 5, cv2.LINE_AA)
+
+
+def pill(img, s, cx, y, col, ink=(255, 255, 255)):
+    w = int(font(26, True).getlength(s)) + 32
+    x, y = int(min(max(8, cx - w / 2), W - w - 8)), int(min(max(8, y), H - 52))
+    panel(img, x, y, x + w, y + 44, col, 10)
+    write(img, [(x + 16, y + 22, s, 26, True, ink, "lm")])
+
+
+def signal_head(img, state, since=0.0):
+    x, y = 1140, 36
+    panel(img, x, y, x + 92, y + 252, (34, 30, 28), 20)
     for i, s in enumerate(("red", "amber", "green")):
-        on = s == state
-        cv2.circle(img, (x + 32, y + 32 + 58 * i), 22, BGR[s] if on else (55, 55, 55), -1, cv2.LINE_AA)
-    cv2.putText(img, f"{state.upper()}", (x - 4, y + 210), cv2.FONT_HERSHEY_DUPLEX, 0.8, BGR[state], 1, cv2.LINE_AA)
-    cv2.putText(img, f"{since:4.1f} s", (x + 2, y + 240), cv2.FONT_HERSHEY_DUPLEX, 0.7, (220, 220, 220), 1, cv2.LINE_AA)
+        c = (x + 46, y + 48 + 78 * i)
+        if s == state:
+            glow = img.copy()
+            cv2.circle(glow, c, 48, BGR[s], -1, cv2.LINE_AA)
+            cv2.addWeighted(glow, 0.25, img, 0.75, 0, img)
+        cv2.circle(img, c, 31, BGR[s] if s == state else (62, 58, 56), -1, cv2.LINE_AA)
 
 
 def evidence_panel(img, bars):
-    x0, y0, w = 24, H - 40 - 34 * max(1, len(bars)) - 40, 430
+    x0, y0, w, h = 16, 296, 372, 60 + 64 * max(1, len(bars))
     over = img.copy()
-    cv2.rectangle(over, (x0 - 12, y0 - 34), (x0 + w + 12, H - 24), (20, 20, 20), -1)
-    cv2.addWeighted(over, 0.75, img, 0.25, 0, img)
-    cv2.putText(img, "Decision evidence (SPRT)", (x0, y0 - 8), cv2.FONT_HERSHEY_DUPLEX, 0.65, (255, 255, 255), 1,
-                cv2.LINE_AA)
+    panel(over, x0, y0, x0 + w, y0 + h, (32, 18, 11), 14)
+    cv2.addWeighted(over, 0.9, img, 0.1, 0, img)
+    t = [(x0 + 20, y0 + 30, "How sure is it?", 24, True, (255, 255, 255), "lm")]
     if not bars:
-        cv2.putText(img, "no candidates", (x0, y0 + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (170, 170, 170), 1, cv2.LINE_AA)
+        t.append((x0 + 20, y0 + 78, "Nothing suspicious", 22, False, (190, 190, 190), "lm"))
     for i, (label, frac, done) in enumerate(bars):
-        y = y0 + 12 + 34 * i
-        cv2.putText(img, label, (x0, y + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 230, 230), 1, cv2.LINE_AA)
-        bx = x0 + 170
-        cv2.rectangle(img, (bx, y), (bx + 200, y + 18), (70, 70, 70), -1)
-        col = (70, 70, 255) if done else (60, 200, 255)
-        cv2.rectangle(img, (bx, y), (bx + int(200 * frac), y + 18), col, -1)
-        cv2.putText(img, "CONFIRMED" if done else f"{int(frac * 100)}%", (bx + 208, y + 14),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1, cv2.LINE_AA)
-
-
-def banner(img, text, x, y):
-    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_DUPLEX, 0.7, 1)
-    y = max(th + 10, y)
-    cv2.rectangle(img, (x, y - th - 10), (x + tw + 12, y + 6), (50, 50, 230), -1)
-    cv2.putText(img, text, (x + 6, y), cv2.FONT_HERSHEY_DUPLEX, 0.7, (255, 255, 255), 1, cv2.LINE_AA)
+        y, col = y0 + 58 + 64 * i, (80, 80, 255) if done else (60, 200, 255)
+        t += [(x0 + 20, y + 14, label, 21, False, (235, 235, 235), "lm"),
+              (x0 + w - 20, y + 14, "Flagged" if done else f"{int(max(0, frac) * 100)}%", 21, True, col, "rm")]
+        cv2.rectangle(img, (x0 + 20, y + 32), (x0 + w - 20, y + 44), (78, 66, 60), -1)
+        cv2.rectangle(img, (x0 + 20, y + 32), (x0 + 20 + int((w - 40) * min(1, max(0, frac))), y + 44), col, -1)
+    write(img, t)
 
 
 def frames(found: list):
@@ -152,38 +179,45 @@ def frames(found: list):
         for tid, st in red.state.items():
             s = st.get("sprt")
             if s is not None:
-                bars_hist[("red", tid)] = (f"#{tid} red-light", (s.llr - s.lower) / (s.upper - s.lower), False)
+                bars_hist[("red", tid)] = (PLAIN["red_light"], (s.llr - s.lower) / (s.upper - s.lower), False)
             elif ("red", tid) in bars_hist and tid not in red.fired:
                 del bars_hist[("red", tid)]  # discarded: rolled back / stopped at the line
         for tid, st in triple.state.items():
             s = st["sprt"]
             if s.n_pos:
-                bars_hist[("tri", tid)] = (f"#{tid} triple riding", (s.llr - s.lower) / (s.upper - s.lower), False)
+                bars_hist[("tri", tid)] = (PLAIN["triple_riding"], (s.llr - s.lower) / (s.upper - s.lower), False)
         for vv in found:
             k = ("red" if vv.type == "red_light" else "tri", vv.track_id)
-            bars_hist[k] = (bars_hist.get(k, ("#%d" % vv.track_id,))[0], 1.0, True)
+            bars_hist[k] = (PLAIN[vv.type], 1.0, True)
         if i % 2:
             continue
         img = bg.copy()
-        cv2.line(img, (200, int(LINE)), (1080, int(LINE)), BGR[ctx.signal], 5)
+        cv2.line(img, (416, int(LINE)), (1080, int(LINE)), BGR[ctx.signal], 5)
         for k, a in enumerate(ep.agents):
             g = a.path(t)
             if g is not None:
                 draw_vehicle(img, a, g, CAR_COLORS[k % 2])
-        flagged = {vv.track_id for vv in found}
-        draw_tracks(img, [tr for tr in live.values() if tr.stable_cls != "person"], flagged)
-        for vv in found:
-            tr = live.get(vv.track_id)
-            if tr is not None:
-                banner(img, f"{LABELS[vv.type]}  {vv.confidence:.2f}", int(tr.box[0]), int(tr.box[1]) - 26)
-        stop_tr = live.get(1)
-        if stop_tr is not None and ctx.signal == "red" and abs(stop_tr.vel[1]) < 15:
-            cv2.putText(img, "stopped at line: no alarm", (int(stop_tr.box[0]) - 40, int(stop_tr.box[1]) - 12),
-                        cv2.FONT_HERSHEY_DUPLEX, 0.6, (120, 230, 120), 1, cv2.LINE_AA)
-        signal_head(img, ctx.signal, t - ctx.signal_since)
+        # name each vehicle from the engine's own tracks: the track whose box sits on it
+        said = {vv.track_id: vv.type for vv in found}
+        for a in ep.agents:
+            g = a.path(t)
+            if g is None or a.cls == "person" or g[1] < 60 or g[1] - a.h > H - 40:
+                continue
+            tr = min((tr for tr in live.values() if tr.stable_cls != "person"), default=None,
+                     key=lambda tr: abs(tr.box[0] + tr.box[2] - 2 * g[0]) + abs(tr.box[3] - min(H, g[1])))
+            if tr is None or abs(tr.box[0] + tr.box[2] - 2 * g[0]) > 60:
+                continue
+            top = g[1] - a.h - 64
+            y = top if top > 8 else g[1] + 22
+            if tr.id in said:
+                outline(img, a, g, (80, 80, 255))
+                pill(img, PLAIN[said[tr.id]], g[0], y, (60, 60, 225))
+            elif ctx.signal == "red" and abs(tr.vel[1]) < 15:
+                outline(img, a, g, (110, 220, 110))
+                pill(img, "Stopped in time: no alarm", g[0], y, (70, 150, 60))
+        signal_head(img, ctx.signal)
         evidence_panel(img, list(bars_hist.values()))
-        cv2.putText(img, "RoadWarden  |  simulator view", (20, 34), cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), 1,
-                    cv2.LINE_AA)
+        write(img, [(24, 40, "Simulated traffic", 28, True, (255, 255, 255), "lm")])
         yield img
     yield from [img] * int(FPS / 2 * 2)  # hold the last frame ~2 s
 

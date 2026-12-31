@@ -47,7 +47,7 @@ def make(out: Path, k: int) -> None:
     for i in range(n):
         t, img = i / demo.FPS, bg.copy()
         state, since = next((s, t - a) for a, b, s in demo.SIGNAL if a <= t < b)
-        demo.cv2.line(img, (200, int(demo.LINE)), (1080, int(demo.LINE)), demo.BGR[state], 5)
+        demo.cv2.line(img, (416, int(demo.LINE)), (1080, int(demo.LINE)), demo.BGR[state], 5)
         for j, a in enumerate(ep.agents):
             g = a.path(t)
             if g is not None:

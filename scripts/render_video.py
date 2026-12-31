@@ -14,7 +14,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
@@ -22,21 +22,16 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import render_demo_gif as demo  # noqa: E402
 from ablation import variant  # noqa: E402
 from roadwarden import traffic  # noqa: E402
+from sprites import stamp  # noqa: E402
 
 VW, VH, FPS = 1920, 1080, 25
 BG, INK, DIM, SKY, RED, GREEN = (11, 18, 32), (234, 241, 251), (163, 180, 204), (124, 196, 255), (255, 90, 90), (74, 222, 128)
 PANEL = (22, 35, 60)
 SEED, SIM_S, SPEED = 2046, 60, 3
-NAMES = {"red_light": "red light", "wrong_way": "wrong way", "triple_riding": "triple riding", "illegal_parking": "parking"}
+NAMES = {"red_light": "red light", "wrong_way": "wrong way", "triple_riding": "triple riding", "illegal_parking": "no parking"}
 
 
-def font(size, bold=False):
-    style = "Bold" if bold else "Regular"
-    for f in (f"/usr/share/fonts/opentype/inter/Inter-{style}.otf",
-              f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf"):
-        if Path(f).exists():
-            return ImageFont.truetype(f, size)
-    return ImageFont.load_default(size)
+font = demo.font
 
 
 def card(draw=None):
@@ -65,17 +60,74 @@ def title():
     yield from hold(card(f), 4)
 
 
+# The comparison view: the simulator's road, narrower and taller so vehicles are big enough to recognise
+PW, PH, KX = 620, 860, 620 / 1130
+KY = PH / traffic.H
+LENGTH = {"car": 58, "motorcycle": 50, "bus": 108, "truck": 92}  # as long as the gaps in a queue allow, in simulator px
+
+
+def px(x):
+    return (x - 150) * KX
+
+
 def road():
-    im = np.full((traffic.H, traffic.W, 3), (32, 26, 22), np.uint8)
-    cv2.rectangle(im, (180, 0), (990, traffic.H), (52, 46, 42), -1)
-    cv2.rectangle(im, (1060, 60), (1275, 715), (48, 40, 60), -1)
-    for x in (180, 990):
-        cv2.line(im, (x, 0), (x, traffic.H), (190, 190, 190), 3)
-    for x in (400, 540, 680, 820):
-        for y in range(0, traffic.H, 60):
-            cv2.line(im, (x, y), (x, y + 28), (120, 116, 112), 2)
-    cv2.putText(im, "NO PARKING", (1076, 48), cv2.FONT_HERSHEY_DUPLEX, 0.8, (190, 180, 210), 1, cv2.LINE_AA)
+    im = demo.asphalt(PH, PW)
+    grass = (92, 128, 96)
+    cv2.rectangle(im, (0, 0), (int(px(178)), PH), grass, -1)
+    cv2.rectangle(im, (int(px(992)), 0), (PW, PH), grass, -1)
+    bay = (int(px(1060)), int(60 * KY), int(px(1275)), int(715 * KY))
+    cv2.rectangle(im, bay[:2], bay[2:], (74, 66, 92), -1)
+    for y in range(bay[1] - 120, bay[3], 34):  # hatching: no parking here
+        cv2.line(im, (bay[0], y + 118), (bay[2], y), (96, 84, 150), 3, cv2.LINE_AA)
+    im[:bay[1], bay[0]:], im[bay[3]:, bay[0]:] = grass, grass
+    cv2.rectangle(im, bay[:2], bay[2:], (90, 90, 230), 3)
+    for x in (178, 992):
+        cv2.line(im, (int(px(x)), 0), (int(px(x)), PH), (176, 180, 182), 5)
+    for x in (282, 400, 540, 680, 820):
+        for y in range(0, PH, 64):
+            cv2.rectangle(im, (int(px(x)) - 1, y), (int(px(x)) + 1, y + 32), (190, 196, 198), -1)
+    demo.write(im, [((bay[0] + bay[2]) // 2, 26, "No parking", 20, True, (255, 255, 255), "mm")])
     return im
+
+
+def journeys(tracked):
+    """Smooth path of each vehicle for drawing: {id: (class, riders, first frame, xs, ys, facing down)}.
+
+    Only the drawing is smoothed. The rules saw the jittery boxes."""
+    raw, riders = {}, {}
+    for i, frame in enumerate(tracked):
+        for a, det in frame:
+            x1, y1, x2, _ = det.box
+            if a > 0:
+                raw.setdefault(a, []).append((i, det.cls, (x1 + x2) / 2, y1))
+            elif a < 0:
+                riders.setdefault(-a // 10, set()).add(-a % 10)
+    out = {}
+    for a, r in raw.items():
+        if len(r) < 10:
+            continue
+        cls = max({c for _, c, *_ in r}, key=[c for _, c, *_ in r].count)
+        f = np.array([q[0] for q in r])
+        at = np.arange(f[0], f[-1] + 1)
+        xs, ys = (np.interp(at, f, [q[k] + o for q in r]) for k, o in ((2, 0), (3, traffic.SIZE.get(cls, (0, 70))[1])))
+        parked = np.median(xs) > 1050
+
+        def smooth(v):
+            v = np.pad(v, 12, mode="reflect", reflect_type="odd")
+            v = np.median(np.lib.stride_tricks.sliding_window_view(v, 9), axis=1)
+            k = np.hanning(19)[1:-1]
+            return np.convolve(v, k / k.sum(), "valid")
+
+        xs, ys = (np.full(len(at), np.median(v)) for v in (xs, ys)) if parked else (smooth(xs), smooth(ys))
+        start = f[0]
+        if not parked and len(ys) > 12:  # carry on at the same speed until it is out of view
+            n, v0, v1 = 60, (ys[10] - ys[0]) / 10, (ys[-1] - ys[-11]) / 10
+            before, after = min(n, int(f[0])), np.arange(1, n + 1)
+            ys = np.concatenate([ys[0] - v0 * np.arange(before, 0, -1), ys, ys[-1] + v1 * after])
+            xs = np.concatenate([np.full(before, xs[0]), xs, np.full(n, xs[-1])])
+            start -= before
+        out[a] = (cls, max(1, len(riders.get(a, ()))), start, xs, ys, not parked and ys[-1] - ys[0] > 60)
+    return out
 
 
 def compare():
@@ -87,46 +139,54 @@ def compare():
         with variant(o) as (rules, margin):
             found = traffic.run_clip(clip, tracked, rules, traffic.junction_scene(SIM_S, margin))
         runs[name] = [(v.frame_idx, v.type, a, (v.type, a) in truth) for v, a in found]
-    base = road()
-    pw, ph = 900, 506
+    base, ways = road(), journeys(tracked)
 
-    def panel(i, events):
+    def view(i, events):
         im = base.copy()
         sig, _ = traffic.signal_at(i / traffic.FPS)
-        cv2.line(im, (180, int(traffic.LINE_Y)), (990, int(traffic.LINE_Y)), demo.BGR[sig], 7)
+        ly = int(traffic.LINE_Y * KY)
+        cv2.line(im, (int(px(182)), ly), (int(px(988)), ly), demo.BGR[sig], 7)
         recent = {a: (t, ok) for f, t, a, ok in events if 0 <= i - f <= 75}
-        for a, det in tracked[i]:
-            x1, y1, x2, y2 = map(int, det.box)
-            if det.cls == "person":
-                cv2.circle(im, ((x1 + x2) // 2, y1 + 14), 9, (120, 190, 235), -1, cv2.LINE_AA)
+        tags = []
+        for a, (cls, riders, start, xs, ys, down) in ways.items():
+            k = i - start
+            if not 0 <= k < len(xs) or cls not in LENGTH:
                 continue
-            col = (165, 135, 90) if a not in recent else (90, 220, 90) if recent[a][1] else (80, 80, 255)
-            cv2.rectangle(im, (x1, y1), (x2, y2), col, -1, cv2.LINE_AA)
-        for a, det in tracked[i]:
-            if a in recent and det.cls != "person":
+            n = int(LENGTH[cls] * KY)
+            x1, y1, x2, y2 = stamp(im, cls, px(xs[k]), ys[k] * KY, n, color=a, riders=min(3, riders), down=down)
+            if a in recent and y2 > 0 and y1 < PH:
                 t, ok = recent[a]
-                s, col = NAMES[t], (90, 220, 90) if ok else (80, 80, 255)
-                (tw, th), _ = cv2.getTextSize(s, cv2.FONT_HERSHEY_DUPLEX, 0.85, 1)
-                x, y = int(min(det.box[0], traffic.W - tw - 14)), int(max(th + 14, det.box[1] - 8))
-                cv2.rectangle(im, (x, y - th - 10), (x + tw + 12, y + 8), col, -1)
-                cv2.putText(im, s, (x + 6, y), cv2.FONT_HERSHEY_DUPLEX, 0.85, (15, 15, 15), 1, cv2.LINE_AA)
-        im = cv2.resize(im, (pw, ph), interpolation=cv2.INTER_AREA)
+                tags.append((x1, y1, x2, y2, NAMES[t], (70, 150, 60) if ok else (60, 60, 225)))
+        text_items, used = [], []
+        for x1, y1, x2, y2, s, col in tags:
+            cv2.rectangle(im, (int(x1) - 6, int(y1) - 6), (int(x2) + 6, int(y2) + 6), col, 4, cv2.LINE_AA)
+            w = int(font(22, True).getlength(s)) + 18
+            x, y = int(min(max(4, (x1 + x2 - w) / 2), PW - w - 4)), int(max(4, y1 - 40))
+            while any(abs(y - v) < 32 and x < u + uw and u < x + w for u, v, uw in used):
+                y += 33
+            used.append((x, y, w))
+            demo.panel(im, x, y, x + w, y + 32, col, 7)
+            text_items.append((x + 9, y + 16, s, 22, True, (255, 255, 255), "lm"))
+        demo.write(im, text_items)
         return Image.fromarray(im[:, :, ::-1])
 
     for i in range(0, SIM_S * traffic.FPS, SPEED):
         def f(im, d):
-            text(d, (50, 56), "The same minute of traffic, judged two ways", 52, bold=True)
-            for x, key, name in ((50, "naive", "Simple rules, frame by frame"), (970, "full", "RoadWarden")):
+            text(d, (50, 40), "The same minute of traffic, judged two ways", 50, bold=True)
+            for x, key, name in ((50, "naive", "Simple rules,\nframe by frame"), (980, "full", "RoadWarden")):
                 ev = [e for e in runs[key] if e[0] <= i]
                 good = sum(e[3] for e in ev)
-                text(d, (x, 158), name, 36, SKY if key == "full" else DIM, True)
-                im.paste(panel(i, runs[key]), (x, 220))
-                text(d, (x, 760), str(len(ev) - good), 120, RED if len(ev) > good else INK, True)
-                text(d, (x + 200, 806), "false alarms", 40, DIM)
-                text(d, (x + 520, 760), str(good), 120, GREEN, True)
-                text(d, (x + 680, 806), "real", 40, DIM)
-            text(d, (50, 985), f"Red label: false alarm. Green label: real offence. Simulated traffic, {SPEED}x speed.", 30, DIM)
+                bad = len(ev) - good
+                im.paste(view(i, runs[key]), (x, 140))
+                cx = x + PW + 28
+                text(d, (cx, 150), name, 34, SKY if key == "full" else INK, True)
+                text(d, (cx, 330), str(bad), 150, RED if bad else INK, True)
+                text(d, (cx + 4, 510), "false alarms", 36, DIM)
+                text(d, (cx, 640), str(good), 150, GREEN, True)
+                text(d, (cx + 4, 820), "real offences", 36, DIM)
+            text(d, (50, 1022), f"Red box: false alarm.  Green box: real offence.  Simulated traffic, {SPEED}x speed.", 28, DIM)
         yield np.asarray(card(f))
+
     def f(im, d):
         text(d, (160, 170), "Across 36 minutes", 60, DIM)
         text(d, (160, 300), "1,334", 230, RED, True)
@@ -143,7 +203,7 @@ def evidence():
         def f(im, d):
             text(d, (50, 50), "It waits until the evidence is strong enough", 52, bold=True)
             im.paste(Image.fromarray(cv2.resize(fr, (1456, 819), interpolation=cv2.INTER_CUBIC)[:, :, ::-1]), (232, 170))
-            text(d, (232, 1012), "Three on a bike: flagged. Stops at the line: left alone. Jumps the red: flagged.", 32, DIM)
+            text(d, (232, 1012), "The meter fills as evidence builds up. The car that stops in time is left alone.", 32, DIM)
         a = np.asarray(card(f))
         yield a
         yield a
